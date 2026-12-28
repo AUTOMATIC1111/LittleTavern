@@ -66,41 +66,55 @@ export const tabsMethods = {
   tabPlacementOptions(item) {
     return getTabPlacementOptions(item);
   },
+  selectedRightPanelId() {
+    if (this.characterPanelOpen) return 'characters';
+    if (this.personaPanelOpen) return 'personas';
+    if (this.toastPanelOpen) return 'toasts';
+    return this.rightExtensionPanelId || '';
+  },
+  selectRightPanelId(id) {
+    this.characterPanelOpen = id === 'characters';
+    this.personaPanelOpen = id === 'personas';
+    this.toastPanelOpen = id === 'toasts';
+    this.rightExtensionPanelId = id && id !== 'characters' && id !== 'personas' && id !== 'toasts' ? id : '';
+  },
   pruneUnavailablePanels() {
     const available = this.topbarAvailableTabIds;
     let changed = false;
-    if (this.sidebarTab !== 'chats' && this.sidebarTab !== 'quick' && !available.has(this.sidebarTab)) {
-      this.sidebarTab = 'chats';
+    if (this.sidebarTab && !available.has(this.sidebarTab)) {
+      if (this.chatPanelOpen) this.sidebarTabReturn = this.sidebarTab;
+      this.sidebarTab = '';
+      this.chatPanelOpen = false;
       changed = true;
     }
-    if (this.sidebarTab === 'chats' && !available.has('chats')) {
-      const fallback = this.topbarAvailableLeftTabIds.find(id => id !== 'chats');
-      if (fallback) {
-        this.sidebarTab = fallback;
-      } else {
-        this.chatPanelOpen = false;
+    if (this.chatPanelOpen && !this.sidebarTab) {
+      this.chatPanelOpen = false;
+      changed = true;
+    }
+    if (this.sidebarTabReturn && available.has(this.sidebarTabReturn) && (!this.chatPanelOpen || !this.sidebarTab)) {
+      const blocked = this.isSmallScreen() && this.selectedRightPanelId();
+      if (!blocked) {
+        if (this.isSmallScreen()) this.selectRightPanelId('');
+        this.sidebarTab = this.sidebarTabReturn;
+        this.sidebarTabReturn = '';
+        this.chatPanelOpen = true;
+        changed = true;
       }
+    }
+    const rightPanel = this.selectedRightPanelId();
+    if (rightPanel && !available.has(rightPanel)) {
+      this.rightPanelReturn = rightPanel;
+      this.selectRightPanelId('');
       changed = true;
     }
-    if (this.sidebarTab === 'quick' && !available.has('quick')) {
-      this.sidebarTab = available.has('chats') ? 'chats' : (this.topbarAvailableLeftTabIds[0] || 'chats');
-      changed = true;
-    }
-    if (this.rightExtensionPanelId && !available.has(this.rightExtensionPanelId)) {
-      this.rightExtensionPanelId = '';
-      changed = true;
-    }
-    if (this.characterPanelOpen && !available.has('characters')) {
-      this.characterPanelOpen = false;
-      changed = true;
-    }
-    if (this.personaPanelOpen && !available.has('personas')) {
-      this.personaPanelOpen = false;
-      changed = true;
-    }
-    if (this.toastPanelOpen && !available.has('toasts')) {
-      this.toastPanelOpen = false;
-      changed = true;
+    if (this.rightPanelReturn && available.has(this.rightPanelReturn) && !this.selectedRightPanelId()) {
+      const blocked = this.isSmallScreen() && this.chatPanelOpen && this.sidebarTab;
+      if (!blocked) {
+        this.selectRightPanelId(this.rightPanelReturn);
+        this.rightPanelReturn = '';
+        if (this.isSmallScreen()) this.chatPanelOpen = false;
+        changed = true;
+      }
     }
     if (changed) this.savePanelState();
     return changed;

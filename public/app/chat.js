@@ -17,7 +17,7 @@ import {
 import { deleteSwipeAtIndex, setActiveSwipeIndex, withTargetText } from '../message-operations.js';
 import { createCanonicalGreetingMessage, normalizeGreetings } from '../greetings.js';
 import { withMaterializedInlineMacros } from '../inline-materialize.js';
-import { currentLogprobStoragePolicy, projectLogprobStorage, trimLogprobMemory } from '../logprob-storage.js';
+import { applyLogprobTokenSnapshot, collectLogprobTokenSnapshot, currentLogprobStoragePolicy, projectLogprobStorage, trimLogprobMemory } from '../logprob-storage.js';
 import {
   currentSpeaker as lastSpeakerFromChain,
   groupFromHeader,
@@ -215,6 +215,39 @@ export const chatMethods = {
     this.chatScrollDistance = 0;
     this.scrollMessagesToBottom(true);
   },
+  logprobChatCacheKey(target = this.chatRequestTarget()) {
+    if (!target?.characterId || !target?.chatName) return '';
+    return JSON.stringify([this.user?.handle || this.user?.id || '', target.characterId, target.chatName]);
+  },
+  rememberLogprobTokens() {
+    if (currentLogprobStoragePolicy().mode !== 'memory') return;
+    const chat = this.selectedChat;
+    if (!chat || chat.draft || chat.archived) return;
+    const cache = this.logprobChatCache;
+    if (!(cache instanceof Map)) return;
+    const key = this.logprobChatCacheKey(this.chatRequestTarget(chat));
+    if (!key) return;
+    const snapshot = collectLogprobTokenSnapshot(this.messages);
+    cache.delete(key);
+    if (snapshot.length === 0) return;
+    cache.set(key, { revision: this.chatRevision, tokens: snapshot });
+    while (cache.size > 8) cache.delete(cache.keys().next().value);
+  },
+  cachedLogprobMessages(messages, target, revision) {
+    if (currentLogprobStoragePolicy().mode !== 'memory') return messages;
+    const cache = this.logprobChatCache;
+    if (!(cache instanceof Map)) return messages;
+    const key = this.logprobChatCacheKey(target);
+    const cached = key ? cache.get(key) : null;
+    if (!cached || cached.revision !== revision) return messages;
+    return applyLogprobTokenSnapshot(messages, cached.tokens);
+  },
+  forgetLogprobTokens(target = this.chatRequestTarget()) {
+    const cache = this.logprobChatCache;
+    if (!(cache instanceof Map)) return;
+    const key = this.logprobChatCacheKey(target);
+    if (key) cache.delete(key);
+  },
   resetChatState(clearList = true) {
     this.dropDraftImages();
     this.disconnectMessagesObserver();
@@ -325,6 +358,7 @@ export const chatMethods = {
     if (!this.selectedChat || this.isArchivedChat || this.extensionBusy || this.isGenerating) return;
     this.groupAddMode = !this.groupAddMode;
     if (this.groupAddMode) {
+      this.rightPanelReturn = '';
       if (!this.characterPanelOpen) this.characterPanelOpen = true;
       this.personaPanelOpen = false;
       this.toastPanelOpen = false;
@@ -763,6 +797,7 @@ export const chatMethods = {
       try {
         const target = this.chatRequestTarget(chat);
         const data = await httpApi.renameChat(target.characterId, target.chatName, name);
+        this.forgetLogprobTokens(target);
         renameChatDraft(localStorage, this.user, target.characterId, target.chatName, data.chat.name);
         const openChat = Boolean(this.selectedChat && !this.selectedChat.draft && !this.selectedChat.archived
           && this.selectedChat.name === chat.name);
@@ -797,6 +832,7 @@ export const chatMethods = {
       try {
         const target = this.chatRequestTarget(chat);
         await httpApi.deleteChat(target.characterId, target.chatName);
+        this.forgetLogprobTokens(target);
         writeChatDraft(localStorage, this.user, target.characterId, target.chatName, '');
         const wasSelected = this.selectedChat && !this.selectedChat.draft && this.selectedChat.name === chat.name;
         await this.loadChats(this.selectedCharacter);
@@ -842,6 +878,7 @@ export const chatMethods = {
         messages: storedMessages,
         data: parsed.data
       });
+      this.forgetLogprobTokens({ characterId: this.selectedCharacter.id, chatName: data.chat.name });
       await this.loadChats(this.selectedCharacter);
       this.refreshChatSearch();
       if (!(await performOpenChat(this, { name: data.chat.name }))) {
@@ -1630,6 +1667,7 @@ export const chatMethods = {
         ...(header ? { header } : {}),
         ...(messages ? { messages } : {})
       });
+      this.forgetLogprobTokens({ characterId: this.selectedCharacter.id, chatName: data.chat.name });
       try {
         await this.loadChats(this.selectedCharacter);
       } catch (error) {

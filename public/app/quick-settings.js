@@ -32,13 +32,8 @@ export const quickSettingsMethods = {
   },
   applyQuickPins(pins) {
     const next = Array.isArray(pins) ? [...pins] : [];
-    const saved = this.coreSettingsController.commitValue('quickSettings', next)
+    return this.coreSettingsController.commitValue('quickSettings', next)
       .catch(error => this.showError(error.message, 'Quick settings not saved'));
-    if (next.length === 0 && this.sidebarTab === 'quick') {
-      this.sidebarTab = 'chats';
-      this.savePanelState();
-    }
-    return saved;
   },
   reorderQuickSettings({ from, to }) {
     // Reorder by visible entry ids, not pin indices: hidden pins keep their relative place.

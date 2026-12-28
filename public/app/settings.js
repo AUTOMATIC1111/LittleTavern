@@ -79,9 +79,9 @@ export const settingsMethods = {
     const saved = readPanelState(localStorage, this.user);
     if (!saved) return;
     if (typeof saved.chat === 'boolean') this.chatPanelOpen = saved.chat;
-    if (typeof saved.sidebarTab === 'string' && saved.sidebarTab) {
-      if (saved.sidebarTab !== 'quick' || this.quickSettingsVisible) this.sidebarTab = saved.sidebarTab;
-    }
+    if (typeof saved.sidebarTab === 'string') this.sidebarTab = saved.sidebarTab;
+    this.sidebarTabReturn = '';
+    this.rightPanelReturn = '';
     if (typeof saved.characters === 'boolean') this.characterPanelOpen = saved.characters;
     if (typeof saved.personas === 'boolean') this.personaPanelOpen = saved.personas;
     if (typeof saved.toasts === 'boolean') this.toastPanelOpen = saved.toasts;
@@ -747,10 +747,12 @@ export const settingsMethods = {
     }
     this.panelMenuOpen = false;
     this.chatPanelOpen = false;
+    this.sidebarTabReturn = '';
     this.characterPanelOpen = false;
     this.personaPanelOpen = false;
     this.toastPanelOpen = false;
     this.rightExtensionPanelId = '';
+    this.rightPanelReturn = '';
     this.savePanelState();
   },
   toggleChats() {
@@ -761,6 +763,7 @@ export const settingsMethods = {
       this.cancelReferencePick();
       return;
     }
+    this.sidebarTabReturn = '';
     if (this.chatPanelOpen && this.sidebarTab === id) {
       this.chatPanelOpen = false;
     } else {
@@ -792,11 +795,8 @@ export const settingsMethods = {
     const key = keys[name];
     if (!key) return;
     const open = !this[key];
-    this.characterPanelOpen = false;
-    this.personaPanelOpen = false;
-    this.toastPanelOpen = false;
-    this.rightExtensionPanelId = '';
-    this[key] = open;
+    this.rightPanelReturn = '';
+    this.selectRightPanelId(open ? name : '');
     if (open && this.isSmallScreen()) this.chatPanelOpen = false;
     this.savePanelState();
   },
@@ -807,10 +807,8 @@ export const settingsMethods = {
     }
     if (typeof id !== 'string' || !id) return;
     const open = this.rightExtensionPanelId !== id;
-    this.characterPanelOpen = false;
-    this.personaPanelOpen = false;
-    this.toastPanelOpen = false;
-    this.rightExtensionPanelId = open ? id : '';
+    this.rightPanelReturn = '';
+    this.selectRightPanelId(open ? id : '');
     if (open && this.isSmallScreen()) this.chatPanelOpen = false;
     this.savePanelState();
   },

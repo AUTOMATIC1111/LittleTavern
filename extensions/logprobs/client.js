@@ -13,6 +13,7 @@ import {
 import { tabSlot } from '@tavern/tabs';
 
 const DEFAULT_COUNT = 5;
+const REPLY_SOURCES = new Set(['assistant-message', 'continue', 'swipe-redo', 'logprobs', 'logprobs-redo']);
 export const logprobsTab = tabSlot();
 
 function clampCount(value) {
@@ -105,7 +106,8 @@ export async function setup(api, extension) {
   const state = reactive({
     tokens: [],
     selected: -1,
-    working: false
+    working: false,
+    visible: false
   });
 
   function visibleTokens() {
@@ -114,15 +116,24 @@ export async function setup(api, extension) {
       : state.tokens.filter(token => token.tool || !token.reasoning);
   }
 
-  function applyLatest(messages) {
+  function hasVisibleTokens() {
+    return visibleTokens().length > 0;
+  }
+
+  function applyLatest(messages, source) {
     const swipe = latestSwipe(messages);
-    if (swipe && swipe === lastProjectedSwipe) {
-      state.selected = -1;
+    if (swipe !== lastProjectedSwipe) {
+      lastProjectedSwipe = swipe;
+      state.tokens = latestTokens(swipe);
+    }
+    state.selected = -1;
+    if (hasVisibleTokens()) {
+      state.visible = true;
       return;
     }
-    lastProjectedSwipe = swipe;
-    state.tokens = latestTokens(swipe);
-    state.selected = -1;
+    if (REPLY_SOURCES.has(source) && state.tokens.length === 0) {
+      state.visible = false;
+    }
   }
 
   function probability(value) {
@@ -132,37 +143,40 @@ export async function setup(api, extension) {
   const LogprobsPanel = {
     template: `
       <div class="logprobs-panel">
-        <div class="logprobs-scroll">
-          <pre class="logprobs-text"><template v-for="(token, index) in tokens" :key="index"><icon-button icon="icon-regenerate" label="Redo generation from here" class="is-sm logprobs-redo" v-if="hasPrefix && index === firstTokenIndex" :disabled="!canRedo" @click="redo"></icon-button><span
-            v-if="token.tool"
-            class="logprobs-tool"
-            :title="'Tool call: ' + token.name"
-          >{{ token.name }}</span><span
-            v-else-if="token.prefix && !token.replacement"
-            class="logprobs-prefix"
-          >{{ token.token }}</span><span
-            v-else
-            class="logprobs-token"
-            :class="{ selected: selected === index, replacement: token.replacement }"
-            title="Show alternatives"
-            @click="select(index)"
-          >{{ token.token }}</span></template></pre>
-        </div>
-        <div v-if="selectedToken" class="logprobs-details">
-          <div class="logprobs-grid">
-            <div
-              v-for="(cell, index) in cells"
-              :key="index"
-              class="logprobs-cell"
-              :class="{ chosen: cell.chosen, others: cell.others, clickable: canApply && !cell.others }"
-              :title="canApply && !cell.others ? 'Replace with this token and continue' : ''"
-              @click="choose(cell)"
-            >
-              <span class="logprobs-cell-token">{{ cell.label }}</span>
-              <span class="logprobs-cell-probability">{{ formatProbability(cell.probability) }}</span>
+        <empty-state v-if="!tokens.length" icon="icon-logprobs" compact>No logprobs recorded.</empty-state>
+        <template v-else>
+          <div class="logprobs-scroll">
+            <pre class="logprobs-text"><template v-for="(token, index) in tokens" :key="index"><icon-button icon="icon-regenerate" label="Redo generation from here" class="is-sm logprobs-redo" v-if="hasPrefix && index === firstTokenIndex" :disabled="!canRedo" @click="redo"></icon-button><span
+              v-if="token.tool"
+              class="logprobs-tool"
+              :title="'Tool call: ' + token.name"
+            >{{ token.name }}</span><span
+              v-else-if="token.prefix && !token.replacement"
+              class="logprobs-prefix"
+            >{{ token.token }}</span><span
+              v-else
+              class="logprobs-token"
+              :class="{ selected: selected === index, replacement: token.replacement }"
+              title="Show alternatives"
+              @click="select(index)"
+            >{{ token.token }}</span></template></pre>
+          </div>
+          <div v-if="selectedToken" class="logprobs-details">
+            <div class="logprobs-grid">
+              <div
+                v-for="(cell, index) in cells"
+                :key="index"
+                class="logprobs-cell"
+                :class="{ chosen: cell.chosen, others: cell.others, clickable: canApply && !cell.others }"
+                :title="canApply && !cell.others ? 'Replace with this token and continue' : ''"
+                @click="choose(cell)"
+              >
+                <span class="logprobs-cell-token">{{ cell.label }}</span>
+                <span class="logprobs-cell-probability">{{ formatProbability(cell.probability) }}</span>
+              </div>
             </div>
           </div>
-        </div>
+        </template>
       </div>
     `,
     computed: {
@@ -279,7 +293,10 @@ export async function setup(api, extension) {
     }
   };
 
-  logprobsTab.provide({ component: LogprobsPanel, when: () => visibleTokens().length > 0 });
+  logprobsTab.provide({
+    component: LogprobsPanel,
+    when: () => Boolean(api.chat.get()) && (state.visible || hasVisibleTokens())
+  });
 
   const disposers = [
     api.generate.registerOptions(() => ({ logprobs: settings.applied.count })),
@@ -293,8 +310,8 @@ export async function setup(api, extension) {
       order: 25
     }),
     settings.dispose,
-    api.events.on('chatOpened', payload => applyLatest(payload.messages)),
-    api.events.on('messagesChanged', payload => applyLatest(payload.messages)),
+    api.events.on('chatOpened', payload => applyLatest(payload.messages, 'chatOpened')),
+    api.events.on('messagesChanged', payload => applyLatest(payload.messages, payload.source)),
     api.events.on('chatClosed', () => {
       lastProjectedSwipe = null;
       state.tokens = [];

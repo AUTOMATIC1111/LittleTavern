@@ -138,3 +138,84 @@ export function projectLogprobStorage(messages, policy) {
   if (normalized.mode === 'memory') return stripAllLogprobTokens(messages);
   return trimLogprobTokensToRecent(messages, normalized.recentMessages);
 }
+
+function cloneTokenEntries(tokens) {
+  return tokens.map(entry => {
+    if (!entry || typeof entry !== 'object') return entry;
+    const clone = { token: entry.token };
+    if (entry.logprob !== undefined) clone.logprob = entry.logprob;
+    if (Array.isArray(entry.alternatives)) {
+      clone.alternatives = entry.alternatives.map(alternative => {
+        const next = { token: alternative?.token };
+        if (alternative?.logprob !== undefined) next.logprob = alternative.logprob;
+        return next;
+      });
+    }
+    return clone;
+  });
+}
+
+export function collectLogprobTokenSnapshot(messages) {
+  if (!Array.isArray(messages)) return [];
+  const snapshot = [];
+  for (const message of messages) {
+    if (!message || typeof message.id !== 'string' || !Array.isArray(message.swipes)) continue;
+    for (const swipe of message.swipes) {
+      if (!swipe || typeof swipe.id !== 'string' || !Array.isArray(swipe.rounds)) continue;
+      swipe.rounds.forEach((round, roundIndex) => {
+        if (!round || !Array.isArray(round.segments)) return;
+        for (const segment of round.segments) {
+          if (!segment || typeof segment.id !== 'string' || !Array.isArray(segment.tokens) || segment.tokens.length === 0) continue;
+          snapshot.push({
+            messageId: message.id,
+            swipeId: swipe.id,
+            roundIndex,
+            segmentId: segment.id,
+            tokens: cloneTokenEntries(segment.tokens)
+          });
+        }
+      });
+    }
+  }
+  return snapshot;
+}
+
+export function applyLogprobTokenSnapshot(messages, snapshot) {
+  if (!Array.isArray(messages) || !Array.isArray(snapshot) || snapshot.length === 0) return messages;
+  const byKey = new Map();
+  for (const entry of snapshot) {
+    if (!entry || typeof entry !== 'object' || !Array.isArray(entry.tokens) || entry.tokens.length === 0) continue;
+    byKey.set(JSON.stringify([entry.messageId, entry.swipeId, entry.roundIndex, entry.segmentId]), entry.tokens);
+  }
+  if (byKey.size === 0) return messages;
+  let changed = false;
+  const result = messages.map(message => {
+    if (!message || !Array.isArray(message.swipes)) return message;
+    let messageChanged = false;
+    const swipes = message.swipes.map(swipe => {
+      if (!swipe || !Array.isArray(swipe.rounds)) return swipe;
+      let swipeChanged = false;
+      const rounds = swipe.rounds.map((round, roundIndex) => {
+        if (!round || !Array.isArray(round.segments)) return round;
+        let roundChanged = false;
+        const segments = round.segments.map(segment => {
+          if (!segment || (Array.isArray(segment.tokens) && segment.tokens.length > 0)) return segment;
+          const tokens = byKey.get(JSON.stringify([message.id, swipe.id, roundIndex, segment.id]));
+          if (!tokens) return segment;
+          roundChanged = true;
+          return { ...segment, tokens: cloneTokenEntries(tokens) };
+        });
+        if (!roundChanged) return round;
+        swipeChanged = true;
+        return { ...round, segments };
+      });
+      if (!swipeChanged) return swipe;
+      messageChanged = true;
+      return { ...swipe, rounds };
+    });
+    if (!messageChanged) return message;
+    changed = true;
+    return { ...message, swipes };
+  });
+  return changed ? result : messages;
+}

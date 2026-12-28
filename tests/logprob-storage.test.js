@@ -120,6 +120,54 @@ test('memory mode keeps recent logprobs in memory and writes none to the chat', 
   }
 });
 
+test('memory mode restores recent logprobs when returning to a chat in the same page session', async () => {
+  const env = createBrowserEnvironment();
+  let tavernMessages = [tokenMessage('m1', 'First.')];
+  const otherMessages = [messageFixture({
+    id: 'm2',
+    swipes: [{ rounds: [{ segments: [textSegment('Other.')] }] }]
+  })];
+  let tavernRevision = 'r1';
+  const respond = messages => () => ({
+    header: { chat_metadata: {} },
+    revision: 'r1',
+    messages: JSON.parse(JSON.stringify(messages)),
+    warnings: []
+  });
+  env.route('GET', '/api/characters/iris/settings', () => ({ settings: {} }));
+  env.route('GET', '/api/characters/iris/chats/tavern', () => ({
+    ...respond(tavernMessages)(),
+    revision: tavernRevision
+  }));
+  env.route('GET', '/api/characters/iris/chats/other', respond(otherMessages));
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  const handle = await setupExtension(harness, 'logprobs', {
+    name: 'Logprobs',
+    storage: { storage: 'memory', recentMessages: 2 }
+  });
+  try {
+    await app.openChat({ name: 'tavern' });
+    assert.deepEqual(segmentTokens(app.messages[0]).map(token => token.token), ['First.']);
+
+    await app.openChat({ name: 'other' });
+    assert.equal(segmentTokens(app.messages[0]), undefined);
+
+    await app.openChat({ name: 'tavern' });
+    assert.deepEqual(segmentTokens(app.messages[0]).map(token => token.token), ['First.']);
+    assert.deepEqual(segmentTokens(app.messages[0])[0].alternatives, [{ token: 'First.', logprob: -0.1 }]);
+
+    await app.openChat({ name: 'other' });
+    tavernMessages = projectLogprobStorage(tavernMessages, { mode: 'memory' });
+    tavernRevision = 'r2';
+    await app.openChat({ name: 'tavern' });
+    assert.equal(segmentTokens(app.messages[0]), undefined);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
 test('disk mode keeps recent logprobs on disk and drops older ones', async () => {
   const initial = ['one', 'two', 'three'].map((text, index) => tokenMessage(`m${index}`, text));
   const { harness, app } = storedChat(initial);

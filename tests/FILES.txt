@@ -87,7 +87,7 @@ inline-tools.test.js: macro definition generation, named-tag JSON and bare one-v
 app-session.test.js: headless app session, settings draft apply and revert including the mounted message floor, administrator role and deletion actions, deleted profile restore and permanent delete dialog state, settings view handler resolution, same-chat click reuse, and streamed generation tests
 app-session-lock.test.js: concurrent chat open rejection, extension mutation writability during generation, and swipe switching during extension activity tests
 session-lock.test.js: exclusive action locking, readiness reason mapping, serialized flushes, nested lock bypass rejection, and lock cleanup tests
-logprob-storage.test.js: logprobs extension storage fields and defaults, disabled slider state, policy provider registration, token projection modes, and app persistence in memory, disk, and all modes
+logprob-storage.test.js: logprobs extension storage fields and defaults, disabled slider state, policy provider registration, token projection modes, memory-mode chat switch snapshot restore with revision invalidation, and app persistence in memory, disk, and all modes
 app-chat-patch.test.js: headless index patch saves for middle edits, deletes, and full-send fallbacks
 temporary-tabs.test.js: temporary tab persistence across tab switches, closing, and replacement tests
 app-generation.test.js: headless real and inline tool calls, hidden macro leading whitespace, image-only composer prompt, raw prompt text for text mode with continuation and draft turns, prompt progress visibility, failed context load gating, abort, stream error, and save conflict tests
@@ -97,7 +97,7 @@ index-template.test.js: app template tag balance test
 character-changes.test.js: change collection, hunk diffs, changed-word highlighting, greeting alignment, tags, persona fields, lorebook entries, avatar, and avatar crop tests
 fade-image.test.js: pending source swap cancellation tests
 app-options.test.js: grouped method, computed, and watch spread and collision tests
-app-panel-state.test.js: saved extension sidebar tab retention across delayed tab registration, main tab fallback on hiding and removal, and settling tests
+app-panel-state.test.js: saved sidebar tab retention across delayed tab registration, generic no-selection pruning for hidden left and right extension tabs with restore when they reappear, explicit selection blocking restore, main tab fallback on hiding and removal, and settling tests
 app-providers.test.js: connection selection activation, quick commit flushing before a switch, deleted active connection pending-commit discard, failed delete form recovery, shared connection draft parameter staging, new connection draft controller promotion, and active provider prefill capability tests
 option-source.test.js: model source key matching and option source cache sharing, deduplication, forced reload, subscriber, error state, and unused entry pruning tests
 quick-settings.test.js: quick pin storage validation, shared parameter conversion including object-only JSON, segmented control unselect flag, core path commits that survive a settings page apply, active connection controller quick entries, open connection draft sharing, visible reorder with hidden pins, shared quick explanation text with hint and tooltip, reactive dynamic option text, and extras staging and pinning tests

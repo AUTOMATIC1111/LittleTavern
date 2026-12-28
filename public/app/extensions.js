@@ -715,18 +715,12 @@ export const extensionsWatch = {
     if (tabs.some(tab => tab.id === this.activeTab)) return;
     this.activeTab = 'chat';
   },
-  visibleExtensionSidebarTabs(tabs) {
+  visibleExtensionSidebarTabs() {
     if (!this.panelStateSettled) return;
-    if (this.sidebarTab !== 'chats' && this.sidebarTab !== 'quick' && !tabs.some(tab => tab.id === this.sidebarTab)) {
-      this.sidebarTab = 'chats';
-      this.savePanelState();
-    }
+    this.pruneUnavailablePanels();
   },
-  visibleExtensionRightSidebarTabs(tabs) {
+  visibleExtensionRightSidebarTabs() {
     if (!this.panelStateSettled) return;
-    if (this.rightExtensionPanelId && !tabs.some(tab => tab.id === this.rightExtensionPanelId)) {
-      this.rightExtensionPanelId = '';
-      this.savePanelState();
-    }
+    this.pruneUnavailablePanels();
   },
 };

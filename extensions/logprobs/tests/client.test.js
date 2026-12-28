@@ -6,7 +6,7 @@ import { chatRoutes, prepareChat } from '../../../tests/support/chat-fixture.js'
 import { setupExtension } from '../../../tests/support/extension-harness.js';
 import { sidebarTabs } from '../../../public/extension-core/registry.js';
 import { activeSwipeOf, messageDisplayText } from '../../../public/message-view.js';
-import { messageFixture, reasoningSegment, roundFixture, swipeFixture, textSegment, tokenFixture, toolFixture } from '../../../tests/support/message-fixtures.js';
+import { messageFixture, reasoningSegment, roundFixture, swipeFixture, textSegment, tokenFixture, toolFixture, userMessageFixture } from '../../../tests/support/message-fixtures.js';
 
 function panelView(panel) {
   return {
@@ -364,4 +364,87 @@ test('replacing a logprobs token after a tool call keeps the tool round and cuts
   const message = app.messages[0];
   assert.equal(messageDisplayText(message), `${fixture.before}Well... then.`);
   assert.equal(messageDisplayText(message).includes(fixture.after), false);
+});
+
+function logprobsTabVisibilityFixture() {
+  const withTokens = messageFixture({
+    swipes: [swipeFixture({
+      speaker: { id: 'iris', name: 'Iris' },
+      rounds: [{
+        segments: [textSegment('Hello!', { tokens: [tokenFixture('Hello', -0.1), tokenFixture('!', -0.1)] })]
+      }]
+    })]
+  });
+  const withoutTokens = messageFixture({
+    swipes: [swipeFixture({
+      speaker: { id: 'iris', name: 'Iris' },
+      rounds: [{ segments: [textSegment('Hello!')] }]
+    })]
+  });
+  return { withTokens, withoutTokens };
+}
+
+test('starts hidden on page load without logprobs and appears once tokens exist', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  chatRoutes(env);
+  const { withTokens, withoutTokens } = logprobsTabVisibilityFixture();
+  app.messages = [withoutTokens];
+  const handle = await setupExtension(harness, 'logprobs', { name: 'Logprobs' });
+
+  try {
+    const tab = sidebarTabs.find(item => item.id === 'logprobs');
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    assert.equal(tab.when(), false);
+
+    handle.api.events.emit('chatOpened', { messages: [withTokens] });
+    assert.equal(tab.when(), true);
+    assert.match(tab.component.template, /No logprobs recorded\./);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('keeps the window open across chat switches and hides it only after a reply without logprobs', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  chatRoutes(env);
+  const { withTokens, withoutTokens } = logprobsTabVisibilityFixture();
+  app.messages = [withTokens];
+  const handle = await setupExtension(harness, 'logprobs', { name: 'Logprobs' });
+
+  try {
+    const tab = sidebarTabs.find(item => item.id === 'logprobs');
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    assert.equal(tab.when(), true);
+
+    app.selectedChat = null;
+    handle.api.events.emit('chatClosed', {});
+    assert.equal(tab.when(), false);
+
+    app.selectedChat = { characterId: 'iris', characterName: 'Iris', name: 'other' };
+    handle.api.events.emit('chatOpened', { messages: [withoutTokens] });
+    assert.equal(tab.when(), true);
+
+    handle.api.events.emit('messagesChanged', {
+      source: 'user-message',
+      messages: [withoutTokens, userMessageFixture()]
+    });
+    assert.equal(tab.when(), true);
+
+    handle.api.events.emit('messagesChanged', {
+      source: 'assistant-message',
+      messages: [withoutTokens, userMessageFixture(), withoutTokens]
+    });
+    assert.equal(tab.when(), false);
+
+    handle.api.events.emit('chatOpened', { messages: [withTokens] });
+    assert.equal(tab.when(), true);
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
 });

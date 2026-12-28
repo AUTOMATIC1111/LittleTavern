@@ -232,6 +232,7 @@ test('pins core settings into the quick tab and applies them immediately', async
   const harness = createAppHarness({ environment, mount: false });
   try {
     const app = harness.app;
+    app.panelStateSettled = true;
     app.sidebarTab = 'quick';
     app.chatPanelOpen = true;
 
@@ -252,9 +253,18 @@ test('pins core settings into the quick tab and applies them immediately', async
     await wait(350);
     assert.equal(environment.quickSaved.at(-1).fontScale, 1.2);
 
-    app.toggleQuickPinned('ui:fontScale');
+    await app.toggleQuickPinned('ui:fontScale');
+    await harness.nextTick();
     assert.equal(app.quickSettingsVisible, false);
-    assert.equal(app.sidebarTab, 'chats');
+    assert.equal(app.sidebarTab, '');
+    assert.equal(app.chatPanelOpen, false);
+    assert.equal(app.sidebarTabReturn, 'quick');
+
+    await app.toggleQuickPinned('ui:fontScale');
+    await harness.nextTick();
+    assert.equal(app.sidebarTab, 'quick');
+    assert.equal(app.chatPanelOpen, true);
+    assert.equal(app.sidebarTabReturn, '');
   } finally {
     await harness.dispose();
   }

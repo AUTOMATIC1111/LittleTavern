@@ -10,6 +10,7 @@ import { takePrefetchedCard, takePrefetchedChat } from '../chat-prefetch.js';
 
 export async function performSelectCharacter(app, character, openFirst = false, options = {}) {
   app.saveChatDraft();
+  app.rememberLogprobTokens();
   if (character.deleted) {
     app.clearSelection();
     app.error = '';
@@ -112,6 +113,7 @@ export async function performSelectCharacter(app, character, openFirst = false, 
 export async function performStartNewChat(app) {
   if (!app.selectedCharacter) return;
   app.saveChatDraft();
+  app.rememberLogprobTokens();
   app.dropDraftImages();
   app.closeTemporaryTab();
   app.error = '';
@@ -172,6 +174,7 @@ export async function performOpenChat(app, chat) {
   const row = chat.groupRef ? chat : (listed || chat);
   const target = app.chatRequestTarget(row);
   app.saveChatDraft();
+  app.rememberLogprobTokens();
   app.dropDraftImages();
   app.closeTemporaryTab();
   app.chatLoading = true;
@@ -212,7 +215,8 @@ export async function performOpenChat(app, chat) {
     app.chatRevision = data.revision;
     const loadedMessages = Array.isArray(data.messages) ? data.messages : [];
     app.savedMessages = markRaw(loadedMessages.slice());
-    app.messages = trimLogprobMemory(loadedMessages.slice(), currentLogprobStoragePolicy());
+    const cachedMessages = app.cachedLogprobMessages(loadedMessages.slice(), target, data.revision);
+    app.messages = trimLogprobMemory(cachedMessages, currentLogprobStoragePolicy());
     app.toolResultExpanded = {};
     app.draftSpeaker = null;
     await app.loadGroupChats(data.header);
@@ -264,7 +268,10 @@ export async function performOpenArchivedChat(app, chat) {
     return false;
   }
   const searchIndex = app.chatSearchMatchIndex(chat, true);
-  if (!app.selectedChat?.archived) app.saveChatDraft();
+  if (!app.selectedChat?.archived) {
+    app.saveChatDraft();
+    app.rememberLogprobTokens();
+  }
   app.dropDraftImages();
   app.closeTemporaryTab();
   app.chatLoading = true;

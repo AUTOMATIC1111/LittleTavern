@@ -45,7 +45,7 @@ test('keeps a saved extension sidebar tab selected until tabs are settled', asyn
   }
 });
 
-test('falls back to chats when the saved sidebar tab never appears', async () => {
+test('leaves no sidebar selected when the saved sidebar tab never appears', async () => {
   const harness = createAppHarness({ mount: false });
   const app = harness.app;
   app.user = user;
@@ -54,14 +54,16 @@ test('falls back to chats when the saved sidebar tab never appears', async () =>
     app.restorePanelState();
     registerTab('left', { id: 'authors-note', label: "Author's Note" });
     app.settlePanelState();
-    assert.equal(app.sidebarTab, 'chats');
+    assert.equal(app.sidebarTab, '');
+    assert.equal(app.chatPanelOpen, false);
+    assert.equal(app.sidebarTabReturn, 'logprobs');
   } finally {
     resetExtensionState();
     await harness.dispose();
   }
 });
 
-test('falls back from a hidden extension after settling', async () => {
+test('deselects a hidden extension after settling and restores it when it returns', async () => {
   const harness = createAppHarness({ mount: false });
   const app = harness.app;
   app.user = user;
@@ -74,7 +76,15 @@ test('falls back from a hidden extension after settling', async () => {
 
     resetExtensionState();
     await harness.nextTick();
-    assert.equal(app.sidebarTab, 'chats');
+    assert.equal(app.sidebarTab, '');
+    assert.equal(app.chatPanelOpen, false);
+    assert.equal(app.sidebarTabReturn, 'authors-note');
+
+    addTab('left', { id: 'authors-note', label: "Author's Note" });
+    await harness.nextTick();
+    assert.equal(app.sidebarTab, 'authors-note');
+    assert.equal(app.chatPanelOpen, true);
+    assert.equal(app.sidebarTabReturn, '');
   } finally {
     resetExtensionState();
     await harness.dispose();
@@ -103,6 +113,101 @@ test('keeps a saved right sidebar tab until tabs are settled', async () => {
     await harness.nextTick();
     app.settlePanelState();
     assert.equal(app.rightExtensionPanelId, 'notes');
+  } finally {
+    resetExtensionState();
+    await harness.dispose();
+  }
+});
+
+test('returns to a selected extension sidebar tab when it becomes visible again', async () => {
+  const harness = createAppHarness({ mount: false });
+  const app = harness.app;
+  app.user = user;
+  try {
+    const panel = reactive({ logprobs: true });
+    addTab('left', {
+      id: 'logprobs',
+      label: 'Logprobs',
+      when: () => panel.logprobs
+    });
+    addTab('left', { id: 'other', label: 'Other' });
+    app.chatPanelOpen = true;
+    app.sidebarTab = 'logprobs';
+    app.panelStateSettled = true;
+    await harness.nextTick();
+    assert.equal(app.sidebarTab, 'logprobs');
+
+    panel.logprobs = false;
+    await harness.nextTick();
+    assert.equal(app.sidebarTab, '');
+    assert.equal(app.chatPanelOpen, false);
+    assert.equal(app.sidebarTabReturn, 'logprobs');
+
+    panel.logprobs = true;
+    await harness.nextTick();
+    assert.equal(app.sidebarTab, 'logprobs');
+    assert.equal(app.chatPanelOpen, true);
+    assert.equal(app.sidebarTabReturn, '');
+
+    panel.logprobs = false;
+    await harness.nextTick();
+    assert.equal(app.sidebarTab, '');
+    app.toggleSidebarTab('other');
+    panel.logprobs = true;
+    await harness.nextTick();
+    assert.equal(app.sidebarTab, 'other');
+    assert.equal(app.chatPanelOpen, true);
+
+    app.sidebarTab = 'logprobs';
+    app.chatPanelOpen = true;
+    panel.logprobs = false;
+    await harness.nextTick();
+    assert.equal(app.sidebarTab, '');
+    app.toggleSidebarTab('chats');
+    panel.logprobs = true;
+    await harness.nextTick();
+    assert.equal(app.sidebarTab, 'chats');
+    assert.equal(app.chatPanelOpen, true);
+  } finally {
+    resetExtensionState();
+    await harness.dispose();
+  }
+});
+
+test('leaves no right sidebar selected when hidden and restores it when it returns', async () => {
+  const harness = createAppHarness({ mount: false });
+  const app = harness.app;
+  app.user = user;
+  try {
+    const panel = reactive({ notes: true });
+    addTab('right', {
+      id: 'notes',
+      label: 'Notes',
+      when: () => panel.notes
+    });
+    app.panelStateSettled = true;
+    app.selectRightPanelId('notes');
+    await harness.nextTick();
+    assert.equal(app.rightExtensionPanelId, 'notes');
+
+    panel.notes = false;
+    await harness.nextTick();
+    assert.equal(app.selectedRightPanelId(), '');
+    assert.equal(app.rightPanelReturn, 'notes');
+
+    panel.notes = true;
+    await harness.nextTick();
+    assert.equal(app.rightExtensionPanelId, 'notes');
+    assert.equal(app.rightPanelReturn, '');
+
+    panel.notes = false;
+    await harness.nextTick();
+    app.toggleRightPanel('characters');
+    panel.notes = true;
+    await harness.nextTick();
+    assert.equal(app.characterPanelOpen, true);
+    assert.equal(app.rightExtensionPanelId, '');
+    assert.equal(app.rightPanelReturn, '');
   } finally {
     resetExtensionState();
     await harness.dispose();
