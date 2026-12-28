@@ -25,6 +25,7 @@
   --muted-rgb: 152, 161, 179;
   --accent-rgb: 122, 162, 247;
   --danger-rgb: 247, 118, 142;
+  --danger-vivid-rgb: 239, 68, 68;
   --warning-rgb: 224, 175, 104;
   --success-rgb: 158, 206, 106;
   --info-rgb: 137, 221, 255;
@@ -74,6 +75,7 @@
   --highlight-soft: rgba(255, 255, 255, 0.08);
   --highlight-strong: rgba(255, 255, 255, 0.16);
   --danger: rgb(var(--danger-rgb));
+  --danger-vivid: rgb(var(--danger-vivid-rgb));
   --danger-strong: #ffa0b1;
   --danger-soft: rgba(var(--danger-rgb), 0.12);
   --danger-soft-hover: rgba(var(--danger-rgb), 0.22);
@@ -87,7 +89,7 @@
   --success-border: rgba(var(--success-rgb), 0.35);
   --toast-error-surface: rgba(38, 14, 18, 0.94);
   --toast-error-border: rgba(248, 113, 113, 0.4);
-  --toast-error-accent: #ef4444;
+  --toast-error-accent: var(--danger-vivid);
   --toast-error-text: #fee2e2;
   --toast-info-surface: rgba(13, 18, 23, 0.96);
   --toast-info-accent: #38bdf8;

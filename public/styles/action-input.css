@@ -18,13 +18,13 @@
 .action-input-actions {
   position: absolute;
   top: 0.55rem;
-  right: calc(0.6rem + var(--action-input-scrollbar, 0px));
+  right: calc(0.55rem + var(--action-input-scrollbar, 0px));
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.12rem;
+  gap: 0.4rem;
   max-width: calc(100% - 1.2rem);
 }
 

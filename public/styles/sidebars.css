@@ -474,13 +474,18 @@
   gap: 0.65rem;
   width: 100%;
   min-width: 0;
-  padding: 0.55rem;
+  padding: 0.25rem 0.55rem;
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius);
   cursor: pointer;
   text-align: left;
   transition: var(--fade);
+}
+
+.character-card .avatar {
+  width: 46px;
+  height: 46px;
 }
 
 .character-info {

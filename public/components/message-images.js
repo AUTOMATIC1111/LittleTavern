@@ -25,6 +25,9 @@ export default {
     toggleModel(image) {
       this.root.toggleMessageImageModelVisible(this.messageIndex, image.id);
     },
+    modelLabel(image) {
+      return image.modelVisible ? 'Visible to model; click to hide.' : 'Hidden from model; click to show.';
+    },
     removeImage(image) {
       this.root.removeMessageImage(this.messageIndex, image.id);
     }
@@ -38,8 +41,9 @@ export default {
         <button type="button" class="message-image-fullsize" :class="{ active: image.fullsize }" :title="image.fullsize ? 'Show smaller' : 'Show full size'" :aria-label="image.fullsize ? 'Show smaller' : 'Show full size'" :disabled="disabled" @click.stop="toggleFullsize(image)">
           <span class="icon icon-expand" aria-hidden="true"></span>
         </button>
-        <button v-if="root.visionSupported" type="button" class="message-image-model" :class="{ active: image.modelVisible }" :title="image.modelVisible ? 'Hide from model' : 'Show to model'" :aria-label="image.modelVisible ? 'Hide from model' : 'Show to model'" :disabled="disabled" @click.stop="toggleModel(image)">
+        <button v-if="root.visionSupported" type="button" class="message-image-model" :class="{ active: image.modelVisible }" :title="modelLabel(image)" :aria-label="modelLabel(image)" :disabled="disabled" @click.stop="toggleModel(image)">
           <span class="icon icon-eye" aria-hidden="true"></span>
+          <span class="icon icon-eye-closed" aria-hidden="true"></span>
         </button>
         <button type="button" class="message-image-remove" title="Delete image" aria-label="Delete image" :disabled="disabled" @click.stop="removeImage(image)">
           <span class="icon icon-delete" aria-hidden="true"></span>

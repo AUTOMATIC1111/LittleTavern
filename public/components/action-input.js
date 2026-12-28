@@ -46,6 +46,7 @@ export default {
       this.actionObserver.observe(this.$refs.actions);
       this.scrollObserver = new ResizeObserver(() => this.updateScrolling());
       this.scrollObserver.observe(this.$refs.scroller);
+      this.scrollObserver.observe(this.$refs.editor);
     }
   },
   beforeUnmount() {
@@ -137,8 +138,8 @@ export default {
     updateScrolling() {
       const scroller = this.$refs.scroller;
       if (!scroller) return;
-      const scrollbar = Math.max(0, scroller.offsetWidth - scroller.clientWidth);
-      // The stable gutter keeps content width fixed; expose its width only when it changes to avoid a measurement loop.
+      // The stable gutter is reserved even without overflow, so offset the strip only while the scroller actually shows a scrollbar.
+      const scrollbar = scroller.scrollHeight > scroller.clientHeight ? Math.max(0, scroller.offsetWidth - scroller.clientWidth) : 0;
       if (scrollbar !== this.scrollbarWidth) {
         this.scrollbarWidth = scrollbar;
         this.$el.style.setProperty('--action-input-scrollbar', `${scrollbar}px`);
@@ -150,6 +151,7 @@ export default {
       const text = this.readText();
       if (!text && editor.childNodes.length) editor.innerHTML = '';
       this.$emit('update:modelValue', text);
+      this.updateScrolling();
     },
     onKeydown(event) {
       if (this.disabled || event.key !== 'Enter') return;

@@ -167,6 +167,22 @@
   color: var(--muted);
 }
 
+.message-image-model .icon-eye {
+  display: none;
+}
+
+.message-image-model .icon-eye-closed {
+  display: inline-block;
+}
+
+.message-image-model.active .icon-eye {
+  display: inline-block;
+}
+
+.message-image-model.active .icon-eye-closed {
+  display: none;
+}
+
 .message-image-model:hover {
   color: var(--text);
 }
