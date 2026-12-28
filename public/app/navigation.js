@@ -8,9 +8,27 @@ import { withMaterializedInlineMacros } from '../inline-materialize.js';
 import { currentLogprobStoragePolicy, trimLogprobMemory } from '../logprob-storage.js';
 import { takePrefetchedCard, takePrefetchedChat } from '../chat-prefetch.js';
 
+function chatCharacterSnapshot(character, name = character?.name) {
+  return {
+    characterId: character?.id || '',
+    characterName: name || '',
+    characterAvatarUrl: character?.avatarUrl || null,
+    characterAvatarCrop: normalizeAvatarCrop(character?.avatarCrop),
+    characterPersonaOverride: character?.personaOverride || ''
+  };
+}
+
+function rememberChatCharacter(app) {
+  const chat = app.selectedChat;
+  const character = app.selectedCharacter;
+  if (!chat || !character || chat.characterId !== character.id) return;
+  Object.assign(chat, chatCharacterSnapshot(character));
+}
+
 export async function performSelectCharacter(app, character, openFirst = false, options = {}) {
   app.saveChatDraft();
   app.rememberLogprobTokens();
+  rememberChatCharacter(app);
   if (character.deleted) {
     app.clearSelection();
     app.error = '';
@@ -130,9 +148,7 @@ export async function performStartNewChat(app) {
     const available = normalizeGreetings(card.first_mes, card.alternate_greetings);
     app.draftSpeaker = null;
     app.selectedChat = {
-      characterId: app.selectedCharacter.id,
-      characterName: card.name,
-      characterAvatarUrl: app.selectedCharacter.avatarUrl || null,
+      ...chatCharacterSnapshot(app.selectedCharacter, card.name),
       name: 'New chat',
       draft: true
     };
@@ -204,9 +220,7 @@ export async function performOpenChat(app, chat) {
       }
       : null;
     app.selectedChat = {
-      characterId: app.selectedCharacter.id,
-      characterName: app.selectedCharacter.name,
-      characterAvatarUrl: app.selectedCharacter.avatarUrl || null,
+      ...chatCharacterSnapshot(app.selectedCharacter),
       name: row.name,
       ...(groupSource ? { groupSource } : {})
     };
@@ -284,9 +298,7 @@ export async function performOpenArchivedChat(app, chat) {
     const data = await httpApi.archivedChat(app.selectedCharacter.id, chat.name);
     if (openSeq !== app.chatOpenSeq) return false;
     app.selectedChat = {
-      characterId: app.selectedCharacter.id,
-      characterName: app.selectedCharacter.name,
-      characterAvatarUrl: app.selectedCharacter.avatarUrl || null,
+      ...chatCharacterSnapshot(app.selectedCharacter),
       name: chat.name,
       archived: true
     };

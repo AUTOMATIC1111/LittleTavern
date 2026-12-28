@@ -980,10 +980,10 @@ export const appOptions = {
     },
     segmentAvatarUrl(segment, index) {
       if (!segment) return null;
-      if (segment.speaker?.user === true) return segment.speaker.avatarUrl || this.activePersona?.avatarUrl || null;
+      if (segment.speaker?.user === true) return segment.speaker.avatarUrl || this.openChatPersona?.avatarUrl || null;
       const characterId = segment.speaker
         ? (segment.speaker.id || null)
-        : (this.isGroupChat ? null : this.selectedCharacter?.id);
+        : (this.isGroupChat ? null : this.openChatCharacter?.id);
       const override = this.extensionAvatarUrl({
         segment,
         message: segment.message || null,
@@ -1008,7 +1008,7 @@ export const appOptions = {
       return segment?.speaker?.user === true || this.isUserMessage(segment?.message);
     },
     segmentIsPrimary(segment) {
-      return Boolean(segment?.speaker && segment.speaker.user !== true && segment.speaker.id === this.selectedCharacter?.id);
+      return Boolean(segment?.speaker && segment.speaker.user !== true && segment.speaker.id === this.openChatCharacter?.id);
     },
     firstTextPartIndex(message) {
       const parts = this.messageParts(message);
@@ -1099,7 +1099,7 @@ export const appOptions = {
     messageName(message) {
       if (messageIsUser(message)) return this.activeUserName;
       const speaker = messageSpeakerOf(message);
-      return speaker?.name || message?.name || this.selectedCharacter?.name || 'Character';
+      return speaker?.name || message?.name || this.openChatCharacter?.name || 'Character';
     },
     initial(name) {
       const text = String(name || '?').trim();
@@ -1116,13 +1116,13 @@ export const appOptions = {
     },
     userMessageAvatar(message) {
       if (!this.isUserMessage(message)) return null;
-      return this.activePersona?.avatarUrl || null;
+      return this.openChatPersona?.avatarUrl || null;
     },
     messageAvatar(message, index) {
       if (!this.isCharacterMessage(message)) return null;
       const override = this.extensionAvatarUrl({
         message,
-        characterId: this.selectedCharacter?.id,
+        characterId: this.openChatCharacter?.id,
         index
       });
       return override || this.openChatAvatarUrl;

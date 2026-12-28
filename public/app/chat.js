@@ -480,7 +480,7 @@ export const chatMethods = {
   speakerInfo(speaker) {
     if (!speaker) return null;
     if (speaker.user === true) {
-      const persona = this.activePersona;
+      const persona = this.openChatPersona;
       return {
         id: persona?.id || String(speaker.id ?? ''),
         name: persona?.name || speaker.name || this.activeUserName,
@@ -494,9 +494,9 @@ export const chatMethods = {
       speaker.id ? item.id === speaker.id : normalizeSpeakerName(item.name) === normalizeSpeakerName(speaker.name)
     ));
     const id = participant?.id || speaker.id || '';
+    const chatCharacter = this.openChatCharacter;
     const card = this.groupCards?.[id]
-      || (id === this.selectedCharacter?.id ? this.characterCard : null)
-      || (participant?.id === this.selectedCharacter?.id ? this.selectedCharacter : null);
+      || (id === chatCharacter?.id ? (chatCharacter || this.characterCard) : null);
     return {
       id,
       name: card?.name || participant?.name || speaker.name || id || 'Character',
@@ -1223,13 +1223,14 @@ export const chatMethods = {
     return !last || !messageIsUser(last);
   },
   chatInfo() {
-    if (!this.selectedChat || !this.selectedCharacter) return null;
+    const character = this.openChatCharacter;
+    if (!this.selectedChat || !character) return null;
     return {
       name: this.selectedChat.name,
-      characterId: this.selectedCharacter.id,
-      characterName: this.selectedCharacter.name,
+      characterId: character.id,
+      characterName: character.name,
       userName: this.activeUserName,
-      userAvatarUrl: this.activePersona?.avatarUrl || null,
+      userAvatarUrl: this.openChatPersona?.avatarUrl || null,
       revision: this.chatRevision,
       draft: Boolean(this.selectedChat.draft),
       archived: Boolean(this.selectedChat.archived),
@@ -1814,7 +1815,7 @@ export const chatMethods = {
 
 export const chatComputed = {
   userSpeaker() {
-    return { id: this.activePersona?.id || '', name: this.activeUserName, user: true };
+    return { id: this.openChatPersona?.id || '', name: this.activeUserName, user: true };
   },
   groupParticipants() {
     const group = groupFromHeader(this.chatHeader);
@@ -1823,7 +1824,7 @@ export const chatComputed = {
         .filter(participant => this.groupCards?.[participant.id]?.missing !== true)
         .map(participant => {
           const card = this.groupCards?.[participant.id]
-            || (participant.id === this.selectedCharacter?.id ? this.selectedCharacter : null);
+            || (participant.id === this.openChatCharacter?.id ? this.openChatCharacter : null);
           const name = card?.name || participant.name;
           return {
             ...participant,
@@ -1832,8 +1833,8 @@ export const chatComputed = {
           };
         });
     }
-    if (!this.selectedCharacter) return [];
-    return [{ id: this.selectedCharacter.id, name: this.selectedCharacter.name, aliases: [] }];
+    if (!this.openChatCharacter) return [];
+    return [{ id: this.openChatCharacter.id, name: this.openChatCharacter.name, aliases: [] }];
   },
   isGroupChat() {
     return Boolean(groupFromHeader(this.chatHeader));
@@ -1873,13 +1874,27 @@ export const chatComputed = {
       : this.filterChatSearch(this.archivedChats);
   },
   groupOwnerId() {
-    return this.selectedChat?.groupSource?.characterId || this.selectedCharacter?.id || null;
+    return this.selectedChat?.groupSource?.characterId || this.openChatCharacter?.id || null;
+  },
+  openChatCharacter() {
+    const chat = this.selectedChat;
+    const selected = this.selectedCharacter;
+    if (!chat) return selected;
+    if (selected && chat.characterId === selected.id) return selected;
+    if (!chat.characterId) return selected;
+    return {
+      id: chat.characterId,
+      name: chat.characterName || '',
+      hasAvatar: Boolean(chat.characterAvatarUrl),
+      avatarUrl: chat.characterAvatarUrl || null,
+      avatarCrop: chat.characterAvatarCrop || null
+    };
   },
   promptCharacter() {
-    if (!this.isGroupChat) return this.selectedCharacter;
+    if (!this.isGroupChat) return this.openChatCharacter;
     const ownerId = this.groupOwnerId;
-    if (!ownerId) return this.selectedCharacter;
-    return this.groupCards?.[ownerId] || this.selectedCharacter;
+    if (!ownerId) return this.openChatCharacter || this.selectedCharacter;
+    return this.groupCards?.[ownerId] || this.openChatCharacter || this.selectedCharacter;
   },
   groupParticipantIds() {
     return new Set(this.groupParticipants.map(participant => participant.id));
@@ -1989,14 +2004,11 @@ export const chatComputed = {
     });
   },
   openChatHasAvatar() {
-    if (!this.selectedChat) return false;
-    if (this.selectedChat.characterId === this.selectedCharacter?.id) return Boolean(this.selectedCharacter.hasAvatar);
-    return Boolean(this.selectedChat.characterAvatarUrl);
+    const character = this.openChatCharacter;
+    return Boolean(character?.hasAvatar ?? character?.avatarUrl);
   },
   openChatAvatarUrl() {
-    if (!this.selectedChat) return null;
-    if (this.selectedChat.characterId === this.selectedCharacter?.id) return this.selectedCharacter.avatarUrl || null;
-    return this.selectedChat.characterAvatarUrl || null;
+    return this.openChatCharacter?.avatarUrl || null;
   },
   isDraftChat() {
     return Boolean(this.selectedChat && this.selectedChat.draft);

@@ -69,11 +69,11 @@ export default {
           </template>
           <template v-else>
             <button v-if="app.isCharacterMessage(segment.message)" type="button" class="avatar avatar-button" :class="{ 'avatar-image': app.messageAvatar(segment.message, index) }" title="Toggle character image" aria-label="Toggle character image" @click="app.toggleCharacterPortrait">
-              <img v-if="app.messageAvatar(segment.message, index)" :src="app.messageAvatar(segment.message, index)" :style="app.avatarImageStyle(app.selectedCharacter, app.messageAvatar(segment.message, index))" @load="app.rememberImageSize" alt="">
+              <img v-if="app.messageAvatar(segment.message, index)" :src="app.messageAvatar(segment.message, index)" :style="app.avatarImageStyle(app.openChatCharacter, app.messageAvatar(segment.message, index))" @load="app.rememberImageSize" alt="">
               <template v-else>{{ app.initial(app.messageName(segment.message)) }}</template>
             </button>
-            <button v-else-if="app.isUserMessage(segment.message) && app.activePersona" type="button" class="avatar avatar-button" :class="{ 'avatar-image': app.userMessageAvatar(segment.message) }" title="Toggle persona image" aria-label="Toggle persona image" @click="app.togglePersonaPortrait">
-              <img v-if="app.userMessageAvatar(segment.message)" :src="app.userMessageAvatar(segment.message)" :style="app.avatarImageStyle(app.activePersona, app.userMessageAvatar(segment.message))" @load="app.rememberImageSize" alt="">
+            <button v-else-if="app.isUserMessage(segment.message) && app.openChatPersona" type="button" class="avatar avatar-button" :class="{ 'avatar-image': app.userMessageAvatar(segment.message) }" title="Toggle persona image" aria-label="Toggle persona image" @click="app.togglePersonaPortrait">
+              <img v-if="app.userMessageAvatar(segment.message)" :src="app.userMessageAvatar(segment.message)" :style="app.avatarImageStyle(app.openChatPersona, app.userMessageAvatar(segment.message))" @load="app.rememberImageSize" alt="">
               <template v-else>{{ app.initial(app.messageName(segment.message)) }}</template>
             </button>
             <span v-else class="avatar" aria-hidden="true">{{ app.initial(app.messageName(segment.message)) }}</span>

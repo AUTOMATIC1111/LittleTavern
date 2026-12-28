@@ -1106,12 +1106,23 @@ export const charactersComputed = {
     if (override && this.personas.some(persona => persona.id === override)) return override;
     return this.uiSettings.personaId;
   },
+  openChatPersonaId() {
+    const chat = this.selectedChat;
+    const useSnapshot = Boolean(chat && chat.characterId && this.selectedCharacter && chat.characterId !== this.selectedCharacter.id);
+    const override = useSnapshot ? chat.characterPersonaOverride : this.selectedCharacter?.personaOverride;
+    if (override && this.personas.some(persona => persona.id === override)) return override;
+    return this.uiSettings.personaId;
+  },
+  openChatPersona() {
+    const id = this.openChatPersonaId;
+    return id ? this.personas.find(persona => persona.id === id) || null : null;
+  },
   activePersona() {
     const id = this.effectivePersonaId;
     return id ? this.personas.find(persona => persona.id === id) || null : null;
   },
   activeUserName() {
-    return this.activePersona?.name || this.user?.name || 'User';
+    return this.openChatPersona?.name || this.user?.name || 'User';
   },
   portraitEntity() {
     if (this.portraitTarget === 'persona' && this.activePersona) return this.activePersona;
