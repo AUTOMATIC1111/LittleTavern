@@ -1,0 +1,79 @@
+/* === forum (claude-fable-5.1-high / forum) === */
+/* @ask-classes ask-group-fable */
+.ask-style-forum .ask-card {
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 0.92rem;
+  color: #2b2f36;
+  padding: 0 0 0.9rem;
+  background: #f3f5f8;
+  border: 1px solid #c7ced8;
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.ask-style-forum .ask-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.4rem 0.85rem;
+  background: linear-gradient(180deg, #4f7fc0, #3b66a3);
+  color: #fff;
+  font-size: 0;
+}
+.ask-style-forum .ask-label::before { content: "Poll"; font-size: 0.8rem; font-weight: 600; }
+.ask-style-forum .ask-label::after { content: "posted by Narrator · just now"; font-size: 0.72rem; opacity: 0.85; }
+.ask-style-forum .ask-question {
+  padding: 0.85rem 0.9rem 0.3rem;
+  font-weight: 600;
+  font-size: 1rem;
+  color: #1d2b45;
+}
+.ask-style-forum .ask-options { flex-direction: column; gap: 0.3rem; padding: 0 0.9rem; margin-top: 0.5rem; }
+.ask-style-forum .ask-option {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.65rem;
+  background: #fff;
+  border: 1px solid #d5dbe4;
+  border-radius: 3px;
+  color: #2b2f36;
+}
+.ask-style-forum .ask-option::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #7d8794;
+  background: #fff;
+}
+.ask-style-forum .ask-option:not(:disabled):hover { border-color: #4f7fc0; background: #eef4fc; }
+.ask-style-forum .ask-option.selected { background: #e5efff; border-color: #4f7fc0; }
+.ask-style-forum .ask-option.selected::before {
+  border-color: #3b66a3;
+  background: radial-gradient(circle, #3b66a3 42%, #fff 48%);
+}
+.ask-style-forum .ask-option.selected::after {
+  content: "✓ your vote";
+  margin-left: auto;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #3b66a3;
+}
+.ask-style-forum .ask-option.dimmed { opacity: 0.6; }
+.ask-style-forum .ask-timer-row { margin: 0.85rem 0.9rem 0; gap: 0.6rem; }
+.ask-style-forum .ask-timer { height: 6px; border-radius: 3px; background: #dde3ea; }
+.ask-style-forum .ask-timer-fill { background: #4f7fc0; border-radius: 3px; }
+.ask-style-forum .ask-timer-text { font-size: 0.75rem; color: #5c6675; }
+.ask-style-forum .ask-timer-text::before { content: "Poll closes in "; }
+.ask-style-forum .ask-status {
+  margin: 0.75rem 0.9rem 0;
+  padding: 0.4rem 0.6rem;
+  background: #fff3cd;
+  border: 1px solid #f1dd8e;
+  border-radius: 3px;
+  color: #7a5a00;
+  font-size: 0.8rem;
+}
+.ask-style-forum .ask-status-canceled { background: #eceff3; border-color: #d5dbe4; color: #5c6675; }

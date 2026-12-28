@@ -1,0 +1,52 @@
+/* === wildwest (claude-fable-5.1-high / wildwest) === */
+/* @ask-classes ask-group-fable */
+.ask-style-wildwest .ask-card {
+  font-family: 'Special Elite', 'Courier Prime', monospace;
+  color: #3b2a16;
+  padding: 1.4rem 1.6rem 1.3rem;
+  background:
+    radial-gradient(circle at 78% 18%, transparent 0 26px, rgba(110, 70, 30, 0.2) 27px 31px, transparent 32px),
+    radial-gradient(ellipse at 20% 90%, rgba(90, 60, 20, 0.16), transparent 35%),
+    linear-gradient(180deg, #e9d6a8, #d9c08a);
+  border: 1px solid #8a6a3a;
+  box-shadow: inset 0 0 46px rgba(90, 50, 10, 0.4), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+.ask-style-wildwest .ask-label {
+  text-align: center;
+  font-size: 0.8rem;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+}
+.ask-style-wildwest .ask-label::before { content: "— ✦ — "; }
+.ask-style-wildwest .ask-label::after { content: " — ✦ —"; }
+.ask-style-wildwest .ask-question {
+  margin-top: 0.7rem;
+  text-align: center;
+  font: 700 1.25rem/1.3 'Playfair Display', serif;
+}
+.ask-style-wildwest .ask-options { justify-content: center; gap: 0.6rem; margin-top: 1rem; }
+.ask-style-wildwest .ask-option {
+  padding: 0.45rem 1rem;
+  border: 3px double #3b2a16;
+  background: rgba(255, 250, 235, 0.35);
+  text-transform: uppercase;
+  font-size: 0.85rem;
+  letter-spacing: 0.07em;
+}
+.ask-style-wildwest .ask-option:not(:disabled):hover { background: #3b2a16; color: #e9d6a8; }
+.ask-style-wildwest .ask-option.selected { background: #8a2a1a; border-color: #8a2a1a; color: #f6e9c8; }
+.ask-style-wildwest .ask-timer-row { margin-top: 1.1rem; gap: 0.8rem; }
+.ask-style-wildwest .ask-timer {
+  height: 9px;
+  border: 2px solid #3b2a16;
+  background: rgba(255, 250, 235, 0.3);
+}
+.ask-style-wildwest .ask-timer-fill { background: #8a2a1a; }
+.ask-style-wildwest .ask-timer-text { font-size: 0.85rem; letter-spacing: 0.08em; }
+.ask-style-wildwest .ask-status {
+  text-align: center;
+  font-size: 0.78rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #8a2a1a;
+}

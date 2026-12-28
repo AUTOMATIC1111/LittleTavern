@@ -5,3 +5,55 @@
 .ask-timer-row.is-muted {
   opacity: 0.42;
 }
+
+.ask-timer-fill {
+  width: 100%;
+  height: 100%;
+  transform: scaleX(var(--ask-progress, 1));
+  transform-origin: left center;
+}
+
+.ask-card .ask-timer-row.is-terminal {
+  position: relative;
+}
+
+.ask-card .ask-timer-row.is-terminal::before,
+.ask-card .ask-timer-row.is-terminal::after {
+  visibility: hidden;
+}
+
+.ask-card .ask-timer-row.is-terminal > .ask-timer,
+.ask-card .ask-timer-row.is-terminal > .ask-timer-text {
+  visibility: hidden;
+}
+
+.ask-card .ask-timer-row.is-terminal > .ask-status {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  display: block;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform: translateY(-50%);
+  text-align: inherit;
+  overflow-wrap: anywhere;
+}
+
+body.freeze .ask-card,
+body.freeze .ask-card::before,
+body.freeze .ask-card::after,
+body.freeze .ask-card *,
+body.freeze .ask-card *::before,
+body.freeze .ask-card *::after {
+  animation-duration: 0.001s !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001s !important;
+  transition-delay: 0s !important;
+}

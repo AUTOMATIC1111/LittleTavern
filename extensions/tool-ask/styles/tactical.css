@@ -1,0 +1,102 @@
+/* === tactical (krisa / 09 / military) === */
+/* @ask-classes ask-group-krisa */
+.ask-style-tactical.ask-card,
+.ask-style-tactical .ask-card {
+  max-width: none;
+  --ask-surface: linear-gradient(165deg, #262c21, #191e16);
+  --ask-ink: #d3dcc0;
+  --ask-muted: #8b9871;
+  --ask-line: rgba(211, 220, 192, 0.24);
+  --ask-accent: #e3a008;
+  --ask-accent-ink: #1b2018;
+  --ask-btn: rgba(211, 220, 192, 0.06);
+  --ask-btn-hover: rgba(227, 160, 8, 0.16);
+  --ask-track: #10140e;
+  --ask-radius: 2px;
+  --ask-timer-h: 8px;
+  --ask-timer-round: 0px;
+  --ask-font: "IBM Plex Sans", system-ui, sans-serif;
+  --ask-display: "Oswald", "IBM Plex Sans", sans-serif;
+  gap: 0.65rem;
+  padding: 1.15rem 1.1rem 1rem;
+  box-shadow: 0 20px 38px -28px rgba(0, 0, 0, 1);
+}
+.ask-style-tactical .ask-card::before,
+.ask-style-tactical .ask-card::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #e3a008;
+}
+.ask-style-tactical .ask-card::before {
+  top: 5px;
+  left: 5px;
+  border-right: none;
+  border-bottom: none;
+}
+.ask-style-tactical .ask-card::after {
+  bottom: 5px;
+  right: 5px;
+  border-left: none;
+  border-top: none;
+}
+.ask-style-tactical .ask-timer-row {
+  order: -1;
+  padding-bottom: 0.15rem;
+}
+.ask-style-tactical .ask-label {
+  font-family: "Oswald", sans-serif;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  color: #e3a008;
+}
+.ask-style-tactical .ask-question {
+  font-size: 1.2rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+.ask-style-tactical .ask-options {
+  counter-reset: tac;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.4rem;
+}
+.ask-style-tactical .ask-option {
+  border-radius: 1px;
+  font-family: "Oswald", sans-serif;
+  font-size: 0.86rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.ask-style-tactical .ask-option::before {
+  counter-increment: tac;
+  content: counter(tac, upper-alpha) " · ";
+  color: #e3a008;
+}
+.ask-style-tactical .ask-option.selected::before {
+  color: #1b2018;
+}
+.ask-style-tactical .ask-timer {
+  box-shadow: inset 0 0 0 1px rgba(211, 220, 192, 0.2);
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(211, 220, 192, 0.22) 0 1px,
+    transparent 1px 12px
+  );
+}
+.ask-style-tactical .ask-timer-fill {
+  background: linear-gradient(90deg, #8b9871, #e3a008);
+}
+.ask-style-tactical .ask-timer-text {
+  font-family: "Oswald", sans-serif;
+  letter-spacing: 0.12em;
+  color: #d3dcc0;
+}
+.ask-style-tactical .ask-timer-text::before {
+  content: "T−";
+  color: #e3a008;
+}

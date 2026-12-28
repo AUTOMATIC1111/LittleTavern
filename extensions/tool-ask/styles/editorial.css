@@ -1,0 +1,74 @@
+/* === editorial (krisa / 01 / academia) === */
+/* @ask-classes ask-group-krisa */
+.ask-style-editorial.ask-card,
+.ask-style-editorial .ask-card {
+  max-width: none;
+  --ask-surface: linear-gradient(170deg, #f7f2e7, #eee6d6);
+  --ask-ink: #241f19;
+  --ask-muted: #7d7059;
+  --ask-line: rgba(60, 45, 30, 0.2);
+  --ask-accent: #7b2d26;
+  --ask-accent-ink: #f9f4e9;
+  --ask-btn: rgba(255, 255, 255, 0.55);
+  --ask-btn-hover: #7b2d26;
+  --ask-track: rgba(60, 45, 30, 0.14);
+  --ask-radius: 3px;
+  --ask-timer-h: 4px;
+  --ask-timer-round: 0px;
+  --ask-font: "Crimson Pro", Georgia, serif;
+  padding: 1.1rem 1.2rem 1.15rem 1.35rem;
+  border-left: 3px solid #7b2d26;
+  box-shadow: 0 22px 44px -30px rgba(0, 0, 0, 0.85);
+}
+.ask-style-editorial .ask-label {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 0.66rem;
+  letter-spacing: 0.28em;
+  color: #8a6a3a;
+}
+.ask-style-editorial .ask-label::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(138, 106, 58, 0.6), transparent);
+}
+.ask-style-editorial .ask-question {
+  font-size: 1.34rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.005em;
+}
+.ask-style-editorial .ask-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.15rem;
+}
+.ask-style-editorial .ask-option {
+  border-radius: 2px;
+  font-size: 1.02rem;
+  font-weight: 600;
+  text-align: center;
+  padding: 0.45rem 0.7rem;
+}
+.ask-style-editorial .ask-option:hover:not(:disabled) {
+  color: #f9f4e9;
+  box-shadow: 0 6px 14px -8px rgba(123, 45, 38, 0.9);
+}
+.ask-style-editorial .ask-option.selected {
+  box-shadow: inset 0 0 0 1px #c8a24a, 0 6px 16px -10px rgba(123, 45, 38, 1);
+}
+.ask-style-editorial .ask-timer-fill {
+  background: linear-gradient(90deg, #7b2d26, #b08d3f);
+}
+.ask-style-editorial .ask-timer-text {
+  font-size: 0.86rem;
+  font-style: italic;
+  color: #8a6a3a;
+}
+.ask-style-editorial .ask-status {
+  font-size: 0.92rem;
+  font-style: italic;
+}

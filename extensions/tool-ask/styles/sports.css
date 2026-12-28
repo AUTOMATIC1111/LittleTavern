@@ -1,0 +1,185 @@
+/* === sports (fable5.2 / 28 / Shot Clock) === */
+/* Shot Clock · sports
+   Black scoreboard strip across the top with the seconds as shot-clock
+   digits and an LED segment bar; below it, striped turf and varsity-patch
+   buttons. */
+.ask-style-sports .ask-card {
+  max-width: none;
+  --q-white: #f7f7f2;
+  --q-red: #e63323;
+  --q-amber: #ffb92e;
+  --q-navy: #14213d;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  width: 100%;
+  
+  margin: 0.75rem 0 0.25rem;
+  overflow: hidden;
+  color: var(--q-white);
+  font-family: 'Oswald', 'Arial Narrow', Impact, sans-serif;
+  font-size: 1rem;
+  line-height: 1.3;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0.28) 100%),
+    repeating-linear-gradient(90deg, #217f3f 0 3.5rem, #1c7238 3.5rem 7rem);
+  border: 2px solid var(--q-white);
+  border-radius: 8px;
+  box-shadow: 0 14px 28px -14px rgba(0, 0, 0, 0.85);
+}
+.ask-style-sports .ask-label {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  padding: 0.45rem 0.9rem;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.07) 0 1px, transparent 1.2px) 0 0 / 4px 4px, #0c0c0c;
+  color: var(--q-amber);
+  font-family: 'Oswald', Rockwell, 'Courier New', serif;
+  font-size: 0.85rem;
+  line-height: 1.6rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-shadow: 0 0 6px rgba(255, 185, 46, 0.6);
+}
+.ask-style-sports .ask-timer-row {
+  display: contents;
+}
+.ask-style-sports .ask-timer-text {
+  grid-column: 2;
+  grid-row: 1;
+  z-index: 1;
+  align-self: center;
+  min-width: 3.4ch;
+  margin-right: 0.6rem;
+  padding: 0 0.45rem;
+  border: 1px solid #3a1510;
+  border-radius: 3px;
+  background: #1a0705;
+  color: #ff4a3a;
+  font-family: 'Chakra Petch', 'Oswald', ui-monospace, monospace;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6rem;
+  text-align: center;
+  text-shadow: 0 0 8px rgba(255, 74, 58, 0.8);
+}
+.ask-style-sports .ask-timer {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  height: 0.55rem;
+  background: repeating-linear-gradient(90deg, #2a0d0a 0 8px, #0c0c0c 8px 11px);
+}
+.ask-style-sports .ask-timer-fill {
+  height: 100%;
+  background: repeating-linear-gradient(90deg, #ff4a3a 0 8px, #0c0c0c 8px 11px);
+  transform: none;
+  clip-path: inset(0 calc(100% - var(--ask-progress, 1) * 100%) 0 0);
+  transition: clip-path 0.12s linear;
+}
+.ask-style-sports .ask-question {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  padding: 0.9rem 1rem 0;
+  border-top: 2px solid var(--q-white);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+.ask-style-sports .ask-options {
+  grid-column: 1 / -1;
+  grid-row: 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 0.8rem;
+  padding: 0.95rem 1.1rem 1.15rem;
+}
+.ask-style-sports .ask-option {
+  appearance: none;
+  padding: 0.42rem 0.95rem 0.36rem;
+  border: 2px solid var(--q-navy);
+  border-radius: 6px;
+  background: var(--q-white);
+  color: var(--q-navy);
+  font-family: 'Oswald', Rockwell, 'Courier New', serif;
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px var(--q-white), 0 4px 0 2px rgba(0, 0, 0, 0.35);
+  transition: background-color 0.15s, transform 0.08s;
+}
+.ask-style-sports .ask-option:not(:disabled):hover {
+  background: var(--q-amber);
+}
+.ask-style-sports .ask-option:not(:disabled):active {
+  transform: translateY(2px);
+}
+.ask-style-sports .ask-option:focus-visible {
+  outline: 2px solid var(--q-amber);
+  outline-offset: 4px;
+}
+.ask-style-sports .ask-option:disabled {
+  cursor: default;
+}
+.ask-style-sports .ask-option.selected {
+  border-color: #fff;
+  background: var(--q-red);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--q-red), 0 4px 0 2px rgba(0, 0, 0, 0.35);
+}
+.ask-style-sports .ask-option.dimmed {
+  border-color: #2d4a37;
+  background: #9fb8a6;
+  color: #2d4a37;
+  box-shadow: 0 0 0 2px #9fb8a6;
+  opacity: 0.7;
+}
+.ask-style-sports .ask-status {
+  grid-column: 1 / -1;
+  grid-row: 5;
+  padding: 0.45rem 1rem 0.4rem;
+  border-top: 2px solid var(--q-white);
+  background: #0c0c0c;
+  color: var(--q-amber);
+  font-family: 'Oswald', Rockwell, 'Courier New', serif;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Adjustments and terminal state overrides extracted from shared sections. */
+.ask-style-sports .ask-card {
+  position: relative;
+}
+
+.ask-style-sports .ask-timer-row.is-terminal > .ask-status {
+  top: 0.45rem;
+  left: auto;
+  right: 0.6rem;
+  width: max-content;
+  max-width: 26rem;
+  transform: none;
+  text-align: right;
+  z-index: 1;
+}
+
+.ask-style-sports .ask-timer-row.is-terminal > .ask-status {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+}
+
+.ask-style-sports .ask-timer-row.is-muted > .ask-timer,
+.ask-style-sports .ask-timer-row.is-muted > .ask-timer-text {
+  opacity: 0.42;
+}
+
+.ask-style-sports .ask-timer-row.is-terminal > .ask-timer {
+  visibility: visible;
+}
+
+.ask-style-sports .ask-timer-row.is-terminal > .ask-timer-fill {
+  visibility: hidden;
+}

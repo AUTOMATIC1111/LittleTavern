@@ -1,0 +1,162 @@
+/* === nightlife (fable5.2 / 30 / Last Call) === */
+/* Last Call · nightlife, dining
+   Neon sign for a label, then a cocktail list: each answer is a menu line
+   with a dotted leader running to a marker that lights up. The timer is a
+   neon tube that stays lit only as far as the time left. */
+.ask-style-nightlife .ask-card {
+  --q-pink: #ff5fa8;
+  --q-cyan: #6ff3ff;
+  --q-cream: #f7e9d2;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 33rem;
+  margin: 0.75rem 0 0.25rem;
+  padding: 1.15rem 1.4rem 1.35rem;
+  color: var(--q-cream);
+  font-family: 'Playfair Display', Didot, 'Bodoni MT', Georgia, serif;
+  font-size: 1rem;
+  line-height: 1.4;
+  background:
+    radial-gradient(70% 50% at 20% 0%, rgba(255, 95, 168, 0.22), transparent 70%),
+    radial-gradient(60% 50% at 100% 100%, rgba(111, 243, 255, 0.14), transparent 70%),
+    linear-gradient(180deg, #1b0e1c, #100a14);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  box-shadow: 0 16px 30px -16px #000;
+}
+.ask-style-nightlife .ask-label {
+  align-self: flex-start;
+  font-family: 'Tilt Neon', 'Trebuchet MS', 'Segoe UI', sans-serif;
+  font-size: 1.3rem;
+  letter-spacing: 0.06em;
+  color: #ffe3f0;
+  text-shadow: 0 0 4px #fff, 0 0 10px var(--q-pink), 0 0 22px var(--q-pink), 0 0 40px rgba(255, 95, 168, 0.6);
+}
+.ask-style-nightlife .ask-card-pending .ask-label {
+  animation: q-neonbar-flicker 7s linear infinite;
+}
+@keyframes q-neonbar-flicker {
+  0%, 91%, 93%, 95%, 100% {
+    opacity: 1;
+  }
+  92%, 94% {
+    opacity: 0.55;
+  }
+}
+.ask-style-nightlife .ask-question {
+  margin-top: 0.45rem;
+  font-size: 1.45rem;
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.ask-style-nightlife .ask-options {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0.6rem;
+}
+.ask-style-nightlife .ask-option {
+  appearance: none;
+  display: flex;
+  align-items: baseline;
+  padding: 0.45rem 0;
+  border: 0;
+  background: none;
+  color: var(--q-cream);
+  font-size: 1.05rem;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.15s, text-shadow 0.15s;
+}
+.ask-style-nightlife .ask-option::after {
+  content: "";
+  order: 1;
+  flex: 1 1 1.5rem;
+  min-width: 1.5rem;
+  margin: 0 0.6rem;
+  border-bottom: 2px dotted rgba(247, 233, 210, 0.3);
+}
+.ask-style-nightlife .ask-option::before {
+  content: "";
+  order: 2;
+  flex: none;
+  align-self: center;
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 1.5px solid rgba(247, 233, 210, 0.5);
+  border-radius: 50%;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+.ask-style-nightlife .ask-option:not(:disabled):hover {
+  color: var(--q-cyan);
+  text-shadow: 0 0 10px rgba(111, 243, 255, 0.6);
+}
+.ask-style-nightlife .ask-option:not(:disabled):hover::before {
+  border-color: var(--q-cyan);
+  box-shadow: 0 0 8px var(--q-cyan);
+}
+.ask-style-nightlife .ask-option:focus-visible {
+  outline: 2px solid var(--q-cyan);
+  outline-offset: 2px;
+}
+.ask-style-nightlife .ask-option:disabled {
+  cursor: default;
+}
+.ask-style-nightlife .ask-option.selected {
+  color: #ffd0e4;
+  text-shadow: 0 0 10px rgba(255, 95, 168, 0.8);
+}
+.ask-style-nightlife .ask-option.selected::before {
+  border-color: #ffd0e4;
+  background: var(--q-pink);
+  box-shadow: 0 0 10px var(--q-pink), 0 0 20px var(--q-pink);
+}
+.ask-style-nightlife .ask-option.selected::after {
+  border-bottom-color: rgba(255, 95, 168, 0.6);
+}
+.ask-style-nightlife .ask-option.dimmed {
+  opacity: 0.5;
+}
+.ask-style-nightlife .ask-timer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 1.05rem;
+}
+.ask-style-nightlife .ask-timer {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: #2a1a2c;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.ask-style-nightlife .ask-timer-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #dffcff;
+  box-shadow: 0 0 3px #fff, 0 0 8px var(--q-cyan), 0 0 14px rgba(111, 243, 255, 0.6);
+  transform: none;
+  clip-path: inset(-16px calc(100% - var(--ask-progress, 1) * 100%) -16px -16px);
+  transition: clip-path 0.12s linear;
+}
+.ask-style-nightlife .ask-timer-text {
+  min-width: 2.8ch;
+  font-family: 'Tilt Neon', 'Trebuchet MS', 'Segoe UI', sans-serif;
+  font-size: 0.95rem;
+  text-align: right;
+  color: var(--q-cyan);
+  text-shadow: 0 0 8px rgba(111, 243, 255, 0.7);
+}
+.ask-style-nightlife .ask-status {
+  margin-top: 0.95rem;
+  font-style: italic;
+  color: rgba(247, 233, 210, 0.72);
+}
+@media (prefers-reduced-motion: reduce) {
+
+  .ask-style-nightlife .ask-card-pending .ask-label {
+    animation: none;
+  }
+
+}

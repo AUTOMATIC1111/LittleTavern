@@ -1,0 +1,93 @@
+/* === winemenu (krisa / 29 / dining) === */
+/* @ask-classes ask-group-krisa */
+.ask-style-winemenu.ask-card,
+.ask-style-winemenu .ask-card {
+  --ask-surface: repeating-linear-gradient(
+      45deg,
+      rgba(160, 140, 110, 0.05) 0 2px,
+      transparent 2px 4px
+    ),
+    linear-gradient(172deg, #fdf8ee, #f5eddd);
+  --ask-ink: #3a2e28;
+  --ask-muted: #8a7a6b;
+  --ask-line: rgba(110, 31, 46, 0.24);
+  --ask-accent: #6e1f2e;
+  --ask-accent-ink: #fbf3e4;
+  --ask-btn: rgba(255, 255, 255, 0.55);
+  --ask-btn-hover: #ffffff;
+  --ask-track: rgba(110, 31, 46, 0.14);
+  --ask-radius: 3px;
+  --ask-timer-h: 2px;
+  --ask-timer-round: 0px;
+  --ask-font: "Crimson Pro", Georgia, serif;
+  --ask-display: "Crimson Pro", Georgia, serif;
+  gap: 0.8rem;
+  padding: 1.4rem 1.35rem 1.2rem;
+  box-shadow: 0 22px 44px -32px rgba(58, 46, 40, 0.9);
+}
+.ask-style-winemenu .ask-card::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(176, 141, 63, 0.45);
+  pointer-events: none;
+}
+.ask-style-winemenu .ask-label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.6rem;
+  letter-spacing: 0.34em;
+  color: #a8873f;
+}
+.ask-style-winemenu .ask-label::before,
+.ask-style-winemenu .ask-label::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(176, 141, 63, 0.55);
+}
+.ask-style-winemenu .ask-question {
+  text-align: center;
+  font-size: 1.62rem;
+  font-style: italic;
+  line-height: 1.25;
+  color: #40332b;
+}
+.ask-style-winemenu .ask-options {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.15rem;
+}
+.ask-style-winemenu .ask-option {
+  border: none;
+  border-bottom: 1px dotted rgba(110, 31, 46, 0.35);
+  border-radius: 0;
+  background: transparent;
+  text-align: center;
+  font-size: 1.08rem;
+  padding: 0.45rem 0.5rem;
+}
+.ask-style-winemenu .ask-option:hover:not(:disabled) {
+  background: rgba(110, 31, 46, 0.07);
+  color: #6e1f2e;
+  border-bottom-color: #6e1f2e;
+}
+.ask-style-winemenu .ask-option.selected {
+  border-bottom-color: transparent;
+  letter-spacing: 0.04em;
+}
+.ask-style-winemenu .ask-timer-fill {
+  background: linear-gradient(90deg, #6e1f2e, #b08d3f);
+}
+.ask-style-winemenu .ask-timer-text {
+  font-size: 0.95rem;
+  font-style: italic;
+  color: #a8873f;
+}
+.ask-style-winemenu .ask-status {
+  text-align: center;
+  border-radius: 0;
+  font-size: 0.98rem;
+  font-style: italic;
+}

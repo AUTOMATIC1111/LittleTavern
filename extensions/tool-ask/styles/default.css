@@ -1,0 +1,104 @@
+/* === default (gemini4-neon.html / 08 / modern) === */
+.ask-style-default .ask-card {
+  max-width: none;
+  width: 100%;
+  
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    "question question"
+    "options options"
+    "label timer"
+    "status status";
+  align-items: center;
+  gap: 0.85rem 1rem;
+  padding: 1.25rem 1.35rem 1.05rem;
+  margin-top: 0.5rem;
+  background: rgba(22, 24, 29, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  color: #f4f5f7;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.48;
+}
+.ask-style-default .ask-question {
+  grid-area: question;
+  font-size: 1.05rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: #ffffff;
+  line-height: 1.42;
+}
+.ask-style-default .ask-options {
+  grid-area: options;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.ask-style-default .ask-option {
+  appearance: none;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  color: #f2f4f8;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.ask-style-default .ask-option:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #121418;
+}
+.ask-style-default .ask-option.selected {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #111317;
+  font-weight: 600;
+}
+.ask-style-default .ask-option.dimmed { opacity: 0.34; }
+.ask-style-default .ask-option:disabled { cursor: default; }
+.ask-style-default .ask-label {
+  grid-area: label;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #8c95a6;
+}
+.ask-style-default .ask-timer-row {
+  grid-area: timer;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.ask-style-default .ask-timer {
+  flex: 1;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.ask-style-default .ask-timer-fill {
+  width: 100%;
+  height: 100%;
+  transform: none;
+  background: #f4f5f7;
+  clip-path: inset(0 calc((1 - var(--ask-progress, 1)) * 100%) 0 0);
+  transition: clip-path 0.1s linear;
+}
+.ask-style-default .ask-timer-text {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: #9ca5b5;
+  font-variant-numeric: tabular-nums;
+}
+.ask-style-default .ask-status {
+  grid-area: status;
+  font-size: 0.83rem;
+  color: #9aa3b2;
+}
+.ask-style-default .ask-status-timeout { color: #f59e8b; }

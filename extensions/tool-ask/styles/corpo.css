@@ -1,0 +1,223 @@
+/* === corpo (fable5.2 / 25 / Boardroom) === */
+/* Boardroom · corporate, modern
+   White dialog. The timer is a hairline on the top edge with "Expires in"
+   moved into the header row; buttons sit right-aligned in a footer strip.
+   Bar and caption turn red for the last fifth. */
+.ask-style-corpo .ask-card {
+  max-width: none;
+  --q-blue: #2563eb;
+  --q-ink: #0f172a;
+  --q-muted: #64748b;
+  --q-line: #e2e8f0;
+  --q-low: clamp(0, (0.2 - var(--ask-progress, 1)) * 1000, 1);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  
+  margin: 0.75rem 0 0.25rem;
+  overflow: hidden;
+  color: var(--q-ink);
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  background: #fff;
+  border: 1px solid var(--q-line);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 16px 32px -16px rgba(0, 0, 0, 0.6);
+}
+.ask-style-corpo .ask-timer-row {
+  display: contents;
+}
+.ask-style-corpo .ask-timer {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  height: 3px;
+  background: #e8eefc;
+}
+.ask-style-corpo .ask-timer-fill {
+  height: 100%;
+  background: var(--q-blue);
+  background: color-mix(in srgb, #dc2626 calc(var(--q-low) * 100%), var(--q-blue));
+  transform: none;
+  clip-path: inset(0 calc(100% - var(--ask-progress, 1) * 100%) 0 0);
+  transition: clip-path 0.12s linear, background-color 0.3s;
+}
+.ask-style-corpo .ask-label {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 1rem 0 0 1.15rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid #d6e2ff;
+  border-radius: 999px;
+  background: #eff4ff;
+  color: #1d4ed8;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.ask-style-corpo .ask-label::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--q-blue);
+}
+.ask-style-corpo .ask-timer-text {
+  grid-column: 2;
+  grid-row: 2;
+  margin: 1rem 1.15rem 0 0;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--q-muted);
+  color: color-mix(in srgb, #dc2626 calc(var(--q-low) * 100%), var(--q-muted));
+}
+.ask-style-corpo .ask-timer-text::before {
+  content: "Expires in ";
+}
+.ask-style-corpo .ask-question {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  margin: 0.6rem 1.15rem 1.1rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+.ask-style-corpo .ask-options {
+  grid-column: 1 / -1;
+  grid-row: 4;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.75rem 1.15rem;
+  border-top: 1px solid var(--q-line);
+  background: #f8fafc;
+}
+.ask-style-corpo .ask-option {
+  appearance: none;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #1e293b;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 1px 1px rgba(15, 23, 42, 0.05);
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.ask-style-corpo .ask-option:not(:disabled):hover {
+  border-color: #94a3b8;
+  background: #f1f5f9;
+}
+.ask-style-corpo .ask-option:not(:disabled):active {
+  background: #e2e8f0;
+}
+.ask-style-corpo .ask-option:focus-visible {
+  outline: 2px solid var(--q-blue);
+  outline-offset: 2px;
+}
+.ask-style-corpo .ask-option:disabled {
+  cursor: default;
+}
+.ask-style-corpo .ask-option.selected {
+  border-color: var(--q-blue);
+  background: var(--q-blue);
+  color: #fff;
+}
+.ask-style-corpo .ask-option.selected::before {
+  content: "\2713\00a0";
+  font-weight: 700;
+}
+.ask-style-corpo .ask-option.dimmed {
+  border-color: var(--q-line);
+  background: #f1f5f9;
+  color: #94a3b8;
+  box-shadow: none;
+}
+.ask-style-corpo .ask-status {
+  grid-column: 1 / -1;
+  grid-row: 5;
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.6rem 1.15rem;
+  border-top: 1px solid #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 0.8rem;
+}
+.ask-style-corpo .ask-status::before {
+  content: "i";
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: 0.02rem;
+  border-radius: 50%;
+  background: #f59e0b;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.ask-style-corpo .ask-status-canceled {
+  border-top-color: var(--q-line);
+  background: #f1f5f9;
+  color: #475569;
+}
+.ask-style-corpo .ask-status-canceled::before {
+  background: #94a3b8;
+}
+
+/* Adjustments and terminal state overrides extracted from shared sections. */
+.ask-style-corpo .ask-card {
+  position: relative;
+}
+
+.ask-style-corpo .ask-timer-row.is-terminal > .ask-status {
+  top: 0;
+  left: 0;
+  right: 0;
+  width: auto;
+  max-width: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.6rem 1.15rem;
+  border-top: 0;
+  border-bottom: 1px solid #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+  transform: none;
+  text-align: left;
+  z-index: 1;
+}
+
+.ask-style-corpo .ask-timer-row.is-terminal > .ask-status-canceled {
+  border-bottom-color: var(--q-line);
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.ask-style-corpo .ask-timer-row.is-terminal > .ask-status {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+}
+
+.ask-style-corpo .ask-timer-row.is-muted > .ask-timer,
+.ask-style-corpo .ask-timer-row.is-muted > .ask-timer-text {
+  opacity: 0.42;
+}
+
+.ask-style-corpo .ask-card-timeout .ask-label,
+.ask-style-corpo .ask-card-canceled .ask-label {
+  position: relative;
+  z-index: 2;
+}

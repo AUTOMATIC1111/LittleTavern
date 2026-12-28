@@ -1,0 +1,166 @@
+/* === form (fable5.2 / 17 / Form 27-B/6) === */
+/* Form 27-B/6 · bureaucratic, legal
+   The card is a form: a title bar and then one ruled, captioned field per
+   element. Tick boxes for answers, a stamp on the chosen line. */
+.ask-style-form .ask-card {
+  max-width: none;
+  --q-paper: #e8eee2;
+  --q-ink: #1f2d27;
+  --q-line: #3d5248;
+  --q-red: #b02a25;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  
+  margin: 0.75rem 0 0.25rem;
+  color: var(--q-ink);
+  font-family: 'Courier Prime', 'Courier New', monospace;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  background: var(--q-paper);
+  border: 1.5px solid var(--q-line);
+  border-radius: 1px;
+  box-shadow: 0 12px 24px -12px rgba(0, 0, 0, 0.75);
+}
+.ask-style-form .ask-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+  padding: 0.4rem 0.7rem 0.3rem;
+  background: var(--q-line);
+  color: var(--q-paper);
+  font-family: 'Oswald', 'Arial Narrow', Arial, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.ask-style-form .ask-label::after {
+  content: "FORM 27-B/6";
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  opacity: 0.85;
+}
+.ask-style-form .ask-question, .ask-style-form .ask-options, .ask-style-form .ask-timer-row, .ask-style-form .ask-status {
+  padding: 0.35rem 0.7rem 0.6rem;
+}
+.ask-style-form .ask-options, .ask-style-form .ask-timer-row, .ask-style-form .ask-status {
+  border-top: 1px solid var(--q-line);
+}
+.ask-style-form .ask-question::before, .ask-style-form .ask-options::before, .ask-style-form .ask-timer-row::before, .ask-style-form .ask-status::before {
+  display: block;
+  grid-column: 1 / -1;
+  margin-bottom: 0.2rem;
+  font-family: 'Oswald', 'Arial Narrow', Arial, sans-serif;
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(31, 45, 39, 0.72);
+}
+.ask-style-form .ask-question {
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+.ask-style-form .ask-question::before {
+  content: "1. Matter requiring determination";
+}
+.ask-style-form .ask-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.1rem 0.9rem;
+}
+.ask-style-form .ask-options::before {
+  content: "2. Mark one box only";
+}
+.ask-style-form .ask-option {
+  appearance: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.24rem 0.25rem 0.16rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--q-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.ask-style-form .ask-option::before {
+  content: "";
+  box-sizing: border-box;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.08rem;
+  border: 1.5px solid var(--q-ink);
+  background: #fff;
+  color: #1b2a6b;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.ask-style-form .ask-option:not(:disabled):hover {
+  background: rgba(61, 82, 72, 0.14);
+}
+.ask-style-form .ask-option:focus-visible {
+  outline: 2px solid var(--q-ink);
+  outline-offset: 0;
+}
+.ask-style-form .ask-option:disabled {
+  cursor: default;
+}
+.ask-style-form .ask-option.selected {
+  font-weight: 700;
+}
+.ask-style-form .ask-option.selected::before {
+  content: "\2715";
+}
+.ask-style-form .ask-option.dimmed {
+  opacity: 0.5;
+}
+.ask-style-form .ask-timer-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.7rem;
+}
+.ask-style-form .ask-timer-row::before {
+  content: "3. Response window";
+}
+.ask-style-form .ask-timer {
+  height: 0.85rem;
+  padding: 1.5px;
+  border: 1.5px solid var(--q-ink);
+  background: #fff;
+}
+.ask-style-form .ask-timer-fill {
+  height: 100%;
+  background: repeating-linear-gradient(-45deg, var(--q-line) 0 2px, #8aa093 2px 4px);
+  transform: none;
+  clip-path: inset(0 calc(100% - var(--ask-progress, 1) * 100%) 0 0);
+  transition: clip-path 0.12s linear;
+}
+.ask-style-form .ask-timer-text {
+  min-width: 3ch;
+  font-weight: 700;
+  text-align: right;
+}
+.ask-style-form .ask-status {
+  font-weight: 700;
+  color: var(--q-red);
+}
+.ask-style-form .ask-status::before {
+  content: "For office use only";
+}
+
+/* Adjustments and terminal state overrides extracted from shared sections. */
+.ask-style-form .ask-timer-row.is-terminal > .ask-status {
+  padding: 0.35rem 0.7rem 0.6rem;
+}

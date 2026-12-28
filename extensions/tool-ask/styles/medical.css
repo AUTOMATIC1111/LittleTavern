@@ -1,0 +1,92 @@
+/* === medical (claude-haiku-5.5-high / medical) === */
+/* @ask-classes ask-group-haiku */
+.ask-style-medical .ask-card {
+  gap: 0.85rem;
+  padding: 1.1rem 1.1rem 1rem 1.3rem;
+  color: #0f2a31;
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  border: 1px solid #bcd9de;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #f6fbfc, #e6f2f4);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.ask-style-medical .ask-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  border-radius: 6px 6px 0 0;
+  background: #d64545;
+}
+.ask-style-medical .ask-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  align-self: flex-start;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #b42323;
+}
+.ask-style-medical .ask-label::before {
+  content: '✚';
+  display: inline-grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 3px;
+  background: #d64545;
+  color: #fff;
+  font-size: 0.7rem;
+  letter-spacing: 0;
+}
+.ask-style-medical .ask-question { font-size: 1.1rem; font-weight: 500; line-height: 1.5; color: #0f2a31; }
+.ask-style-medical .ask-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+}
+.ask-style-medical .ask-option {
+  justify-content: flex-start;
+  min-height: 2.7rem;
+  padding: 0.5rem 0.8rem 0.5rem 1rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: #0f2a31;
+  background: #fff;
+  border: 1px solid #bcd9de;
+  border-left: 4px solid #1e9aa8;
+  border-radius: 4px;
+  transition: background-color 0.15s, box-shadow 0.15s;
+}
+.ask-style-medical .ask-option:hover:not(:disabled) {
+  background: #eaf8fa;
+  box-shadow: 0 2px 8px rgba(30, 154, 168, 0.25);
+}
+.ask-style-medical .ask-option.selected {
+  background: #1e9aa8;
+  border-color: #1e9aa8;
+  border-left-color: #0c5f69;
+  color: #fff;
+  font-weight: 600;
+}
+.ask-style-medical .ask-option.dimmed { opacity: 0.4; color: #6b8a91; background: #f2f6f7; }
+.ask-style-medical .ask-timer {
+  height: 0.5rem;
+  background: linear-gradient(90deg, #bcd9de 1px, transparent 1px) 0 0 / 12px 100%, #eef7f8;
+  border: 1px solid #bcd9de;
+  border-radius: 2px;
+}
+.ask-style-medical .ask-timer-fill {
+  background: linear-gradient(90deg, #1e9aa8, #42c6c0);
+  background-size: 100cqw 100%;
+  box-shadow: 0 0 6px rgba(66, 198, 192, 0.5);
+}
+.ask-style-medical .ask-timer-text {
+  font-family: 'Share Tech Mono', ui-monospace, monospace;
+  font-size: 0.95rem;
+  color: #17313a;
+}
+.ask-style-medical .ask-status { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #b42323; }

@@ -1,0 +1,187 @@
+/* === gameshow (fable5.2 / 27 / Game Show) === */
+/* Game Show · entertainment, media
+   Marquee-bulb frame. The countdown is a row of lights right under the label,
+   the question and the lettered answers are hexagonal lozenges. */
+.ask-style-gameshow .ask-card {
+  max-width: none;
+  --q-gold: #ffd24a;
+  --q-orange: #ff9a1f;
+  --q-edge: linear-gradient(180deg, #cfd6ff, #7c88cc);
+  --q-face: linear-gradient(180deg, #22339c, #101a66);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  
+  margin: 0.75rem 0 0.25rem;
+  padding: 0.9rem 0.9rem 1.1rem;
+  text-align: center;
+  color: #fff;
+  font-family: 'Tilt Neon', 'Montserrat', 'Segoe UI', system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.3;
+  background: radial-gradient(120% 90% at 50% 0%, #3a1c9a 0%, #1a0b55 50%, #0a0428 100%);
+  border: 5px dotted var(--q-gold);
+  border-radius: 18px;
+  box-shadow: 0 16px 30px -16px rgba(0, 0, 0, 0.85);
+}
+.ask-style-gameshow .ask-card-pending {
+  animation: q-gameshow-bulbs 1.6s steps(1) infinite;
+}
+@keyframes q-gameshow-bulbs {
+  50% {
+    border-color: #fff1b8;
+  }
+}
+.ask-style-gameshow .ask-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--q-gold);
+}
+.ask-style-gameshow .ask-label::before {
+  content: "\2605\00a0\00a0";
+}
+.ask-style-gameshow .ask-label::after {
+  content: "\00a0\2605";
+}
+.ask-style-gameshow .ask-timer-row {
+  order: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  max-width: 22rem;
+  margin-top: 0.6rem;
+}
+.ask-style-gameshow .ask-timer {
+  flex: 1;
+  height: 12px;
+  background: radial-gradient(circle, rgba(255, 210, 74, 0.22) 0 3.5px, transparent 4px) 0 50% / 14px 12px repeat-x;
+}
+.ask-style-gameshow .ask-timer-fill {
+  height: 100%;
+  background: radial-gradient(circle, #fff6c4 0 2px, #ffd24a 2.5px 3.5px, transparent 4px) 0 50% / 14px 12px repeat-x;
+  transform: none;
+  clip-path: inset(0 calc(100% - var(--ask-progress, 1) * 100%) 0 0);
+  transition: clip-path 0.12s linear;
+}
+.ask-style-gameshow .ask-timer-text {
+  min-width: 2.7rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 6px;
+  background: var(--q-gold);
+  color: #1a0b55;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.ask-style-gameshow .ask-question {
+  order: 2;
+  position: relative;
+  z-index: 0;
+  align-self: stretch;
+  margin-top: 0.8rem;
+  padding: 0.85rem 1.9rem;
+  background: var(--q-edge);
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.25;
+  clip-path: polygon(1.1rem 0, calc(100% - 1.1rem) 0, 100% 50%, calc(100% - 1.1rem) 100%, 1.1rem 100%, 0 50%);
+}
+.ask-style-gameshow .ask-question::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  background: var(--q-face);
+  clip-path: polygon(1.1rem 0, calc(100% - 1.1rem) 0, 100% 50%, calc(100% - 1.1rem) 100%, 1.1rem 100%, 0 50%);
+}
+.ask-style-gameshow .ask-options {
+  order: 3;
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.5rem 0.35rem;
+  margin-top: 0.7rem;
+  counter-reset: q-opt;
+}
+.ask-style-gameshow .ask-option {
+  appearance: none;
+  position: relative;
+  z-index: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.58rem 1.6rem;
+  border: 0;
+  background: var(--q-edge);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  counter-increment: q-opt;
+  clip-path: polygon(0.9rem 0, calc(100% - 0.9rem) 0, 100% 50%, calc(100% - 0.9rem) 100%, 0.9rem 100%, 0 50%);
+}
+.ask-style-gameshow .ask-option::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  background: var(--q-face);
+  clip-path: polygon(0.9rem 0, calc(100% - 0.9rem) 0, 100% 50%, calc(100% - 0.9rem) 100%, 0.9rem 100%, 0 50%);
+}
+.ask-style-gameshow .ask-option::before {
+  content: counter(q-opt, upper-alpha) ":";
+  flex: none;
+  font-weight: 800;
+  color: var(--q-orange);
+}
+.ask-style-gameshow .ask-option:not(:disabled):hover {
+  --q-face: linear-gradient(180deg, #3350d8, #1c2c96);
+}
+.ask-style-gameshow .ask-option:focus-visible {
+  outline: none;
+  --q-edge: #fff;
+}
+.ask-style-gameshow .ask-option:focus-visible::after {
+  inset: 3px;
+}
+.ask-style-gameshow .ask-option:disabled {
+  cursor: default;
+}
+.ask-style-gameshow .ask-option.selected {
+  --q-edge: #fff3c2;
+  --q-face: linear-gradient(180deg, #ffc04a, #f0820f);
+  color: #1a0b00;
+  font-weight: 700;
+}
+.ask-style-gameshow .ask-option.selected::before {
+  color: #fff;
+}
+.ask-style-gameshow .ask-option.dimmed {
+  --q-edge: #3a3f73;
+  --q-face: linear-gradient(180deg, #191d45, #0e1030);
+  color: rgba(255, 255, 255, 0.42);
+}
+.ask-style-gameshow .ask-option.dimmed::before {
+  color: rgba(255, 154, 31, 0.45);
+}
+.ask-style-gameshow .ask-status {
+  order: 4;
+  margin-top: 0.85rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--q-gold);
+}
+@media (prefers-reduced-motion: reduce) {
+
+  .ask-style-gameshow .ask-card-pending {
+    animation: none;
+  }
+
+}

@@ -1,0 +1,115 @@
+/* === emergency (gemini-4-neon / emergency-broadcast) === */
+.ask-style-emergency .ask-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.78rem;
+  width: 100%;
+  margin-top: 0.65rem;
+  padding: 1.55rem 1.25rem 1.45rem;
+  font-family: 'Share Tech Mono', monospace;
+  line-height: 1.42;
+  color: #fef3c7;
+  background: #0a0a0a;
+  border: 2px solid #f59e0b;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.75);
+  overflow: hidden;
+}
+.ask-style-emergency .ask-card::before,
+.ask-style-emergency .ask-card::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 10px;
+  background: repeating-linear-gradient(-45deg, #f59e0b 0 10px, #111111 10px 20px);
+}
+.ask-style-emergency .ask-card::before { top: 0; }
+.ask-style-emergency .ask-card::after { bottom: 0; }
+.ask-style-emergency .ask-label {
+  order: 1;
+  align-self: flex-start;
+  font-family: 'Oswald', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #ffffff;
+  background: #dc2626;
+  padding: 0.14rem 0.65rem;
+}
+.ask-style-emergency .ask-timer-row {
+  order: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.ask-style-emergency .ask-timer {
+  flex: 1;
+  height: 10px;
+  background: #221c12;
+  border: 1px solid #f59e0b;
+}
+.ask-style-emergency .ask-timer-fill {
+  width: 100%;
+  height: 100%;
+  transform: none;
+  background: repeating-linear-gradient(90deg, #dc2626 0 14px, #f59e0b 14px 18px);
+  clip-path: inset(0 calc((1 - var(--ask-progress, 1)) * 100%) 0 0);
+  transition: clip-path 100ms linear;
+}
+.ask-style-emergency .ask-timer-text {
+  font-family: 'Oswald', sans-serif;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #ef4444;
+  min-width: 2.3rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ask-style-emergency .ask-question {
+  order: 3;
+  font-family: 'Oswald', sans-serif;
+  font-size: 1.2rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+}
+.ask-style-emergency .ask-options {
+  order: 4;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 0.5rem;
+}
+.ask-style-emergency .ask-option {
+  text-align: left;
+  padding: 0.58rem 0.85rem;
+  background: #171512;
+  border: 1.5px solid #f59e0b;
+  color: #fef3c7;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+.ask-style-emergency .ask-option:hover:not(:disabled) {
+  background: #f59e0b;
+  color: #0a0a0a;
+}
+.ask-style-emergency .ask-option.selected {
+  background: #dc2626;
+  border-color: #fca5a5;
+  color: #ffffff;
+}
+.ask-style-emergency .ask-option.dimmed { opacity: 0.35; }
+.ask-style-emergency .ask-option:disabled { cursor: default; }
+.ask-style-emergency .ask-status {
+  order: 5;
+  font-family: 'Oswald', sans-serif;
+  font-size: 0.88rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0.35rem 0.65rem;
+}
+.ask-style-emergency .ask-status-timeout { color: #ffffff; background: #991b1b; }
+.ask-style-emergency .ask-status-canceled { color: #d4d4d8; background: #27272a; }

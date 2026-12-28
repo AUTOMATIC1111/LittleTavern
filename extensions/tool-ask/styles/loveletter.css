@@ -1,0 +1,118 @@
+/* === loveletter (claude-opus-5.5-high.css / 02 / letter) === */
+.ask-style-loveletter .ask-card {
+  max-width: none;
+  position: relative;
+  width: 100%;
+  margin: 0.9rem 0;
+  padding: 3.6rem 1.25rem 1.15rem;
+  border: 1px solid #f0cfd6;
+  border-radius: 6px;
+  background: #fff8f5;
+  color: #5a2a35;
+  font-family: Georgia, "Palatino Linotype", serif;
+  line-height: 1.45;
+  text-align: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+/* envelope flap */
+.ask-style-loveletter .ask-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.6rem;
+  background: linear-gradient(#f7d3db, #efb7c4);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+/* wax seal on the flap tip */
+.ask-style-loveletter .ask-label {
+  position: absolute;
+  z-index: 1;
+  top: 1.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.3rem 0.9rem;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #dc4c64, #a3203a 70%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), inset 0 0 0 2px rgba(255, 255, 255, 0.15);
+  color: #ffe9ec;
+  font-size: 0.68rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ask-style-loveletter .ask-question {
+  font-size: 1.2rem;
+  font-style: italic;
+}
+.ask-style-loveletter .ask-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.ask-style-loveletter .ask-option {
+  padding: 0.45rem 1rem;
+  border: 1px solid #ebb4c1;
+  border-radius: 999px;
+  background: #fff;
+  color: #8c2f4a;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.ask-style-loveletter .ask-option::before {
+  content: "♡";
+  margin-right: 0.4em;
+  color: #d9475f;
+}
+.ask-style-loveletter .ask-option:hover:not(:disabled) {
+  border-color: #d9475f;
+  background: #ffe8ee;
+}
+.ask-style-loveletter .ask-option:disabled { cursor: default; }
+.ask-style-loveletter .ask-option.selected {
+  border-color: #c2375a;
+  background: #c2375a;
+  color: #fff;
+}
+.ask-style-loveletter .ask-option.selected::before { content: "♥"; color: #fff; }
+.ask-style-loveletter .ask-option.dimmed { opacity: 0.45; }
+.ask-style-loveletter .ask-timer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 22rem;
+  margin: 1.1rem auto 0;
+}
+.ask-style-loveletter .ask-timer {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: #f6dde3;
+}
+.ask-style-loveletter .ask-timer-fill {
+  position: absolute;
+  inset: 0;
+  transform: none;
+  background: linear-gradient(90deg, #c2375a, #f28ba8);
+  clip-path: inset(0 calc((1 - var(--ask-progress, 1)) * 100%) 0 0 round 999px);
+  transition: clip-path 0.1s linear;
+}
+.ask-style-loveletter .ask-timer-text {
+  color: #a35a6c;
+  font-size: 0.85rem;
+  font-style: italic;
+}
+.ask-style-loveletter .ask-status {
+  margin-top: 1rem;
+  color: #a35a6c;
+  font-style: italic;
+}
+.ask-style-loveletter .ask-status::before { content: "— "; }
+.ask-style-loveletter .ask-status::after { content: " —"; }
+
+/* Group Poll */

@@ -1,0 +1,199 @@
+/* === arcane (fable5.2 / 20 / Arcane Grimoire) === */
+/* Arcane Grimoire · fantasy, wizardry, magic
+   Glowing indigo page, everything centred. Each answer is a rune stone; the
+   timer is a mana bar between two gold diamonds. */
+.ask-style-arcane .ask-card {
+  max-width: none;
+  --q-violet: #a78bfa;
+  --q-cyan: #67e8f9;
+  --q-gold: #f5d58a;
+  --q-text: #ece8ff;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  
+  margin: 0.75rem 0 0.25rem;
+  padding: 1.4rem 1.4rem 1.35rem;
+  overflow: hidden;
+  text-align: center;
+  color: var(--q-text);
+  font-family: 'Crimson Pro', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  font-size: 1.05rem;
+  line-height: 1.4;
+  background:
+    repeating-conic-gradient(from 0deg at 50% 125%, rgba(167, 139, 250, 0.08) 0deg 4deg, transparent 4deg 12deg),
+    radial-gradient(90% 70% at 50% 110%, rgba(103, 232, 249, 0.16), transparent 70%),
+    radial-gradient(120% 100% at 50% 0%, #241552, #0e0824 70%);
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  border-radius: 10px;
+  box-shadow: 0 0 24px -6px rgba(140, 110, 255, 0.55), inset 0 0 30px rgba(120, 90, 255, 0.12);
+}
+.ask-style-arcane .ask-card::before, .ask-style-arcane .ask-card::after {
+  content: "\2726";
+  position: absolute;
+  top: 0.45rem;
+  font-size: 0.7rem;
+  color: var(--q-gold);
+  opacity: 0.8;
+}
+.ask-style-arcane .ask-card::before {
+  left: 0.65rem;
+}
+.ask-style-arcane .ask-card::after {
+  right: 0.65rem;
+}
+.ask-style-arcane .ask-label {
+  font-family: 'Marcellus', 'Trajan Pro', 'Times New Roman', serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  text-transform: uppercase;
+  color: var(--q-gold);
+}
+.ask-style-arcane .ask-question {
+  margin-top: 0.45rem;
+  font-size: 1.45rem;
+  font-style: italic;
+  line-height: 1.25;
+  text-shadow: 0 0 18px rgba(167, 139, 250, 0.55);
+  text-wrap: balance;
+}
+.ask-style-arcane .ask-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.55rem;
+  margin-top: 1rem;
+}
+.ask-style-arcane .ask-option {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.95rem 0.3rem 0.35rem;
+  border: 1px solid rgba(167, 139, 250, 0.5);
+  border-radius: 999px;
+  background: rgba(167, 139, 250, 0.1);
+  color: var(--q-text);
+  font-family: 'Marcellus', 'Trajan Pro', 'Times New Roman', serif;
+  font-size: 0.88rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+.ask-style-arcane .ask-option::before {
+  content: var(--q-rune, "\16A0");
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 1px solid rgba(167, 139, 250, 0.5);
+  border-radius: 50%;
+  background: rgba(10, 6, 30, 0.7);
+  color: var(--q-violet);
+  font-family: 'Noto Sans Runic', 'Segoe UI Historic', 'Segoe UI Symbol', sans-serif;
+  font-size: 0.9rem;
+  line-height: 1;
+  transition: color 0.2s, border-color 0.2s;
+}
+.ask-style-arcane .ask-option-1 { --q-rune: "\16A2"; }
+.ask-style-arcane .ask-option-2 { --q-rune: "\16A6"; }
+.ask-style-arcane .ask-option-3 { --q-rune: "\16A8"; }
+.ask-style-arcane .ask-option-4 { --q-rune: "\16B1"; }
+.ask-style-arcane .ask-option-5 { --q-rune: "\16B2"; }
+.ask-style-arcane .ask-option-6 { --q-rune: "\16B7"; }
+.ask-style-arcane .ask-option-7 { --q-rune: "\16B9"; }
+.ask-style-arcane .ask-option:not(:disabled):hover {
+  border-color: var(--q-cyan);
+  box-shadow: 0 0 16px -2px rgba(103, 232, 249, 0.6);
+}
+.ask-style-arcane .ask-option:not(:disabled):hover::before {
+  border-color: var(--q-cyan);
+  color: var(--q-cyan);
+}
+.ask-style-arcane .ask-option:focus-visible {
+  outline: 2px solid var(--q-cyan);
+  outline-offset: 2px;
+}
+.ask-style-arcane .ask-option:disabled {
+  cursor: default;
+}
+.ask-style-arcane .ask-option.selected {
+  border-color: #d9d2ff;
+  background: linear-gradient(90deg, rgba(124, 92, 255, 0.75), rgba(56, 189, 248, 0.6));
+  color: #fff;
+  box-shadow: 0 0 18px -2px rgba(140, 110, 255, 0.9);
+}
+.ask-style-arcane .ask-option.selected::before {
+  border-color: var(--q-gold);
+  color: var(--q-gold);
+  text-shadow: 0 0 8px var(--q-gold);
+}
+.ask-style-arcane .ask-option.dimmed {
+  opacity: 0.5;
+}
+.ask-style-arcane .ask-timer-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  width: min(80%, 20rem);
+  margin-top: 1.2rem;
+}
+.ask-style-arcane .ask-timer {
+  position: relative;
+  width: 100%;
+  height: 0.45rem;
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  border-radius: 999px;
+  background: rgba(10, 6, 30, 0.8);
+}
+.ask-style-arcane .ask-timer::before, .ask-style-arcane .ask-timer::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: -0.25rem;
+  background: var(--q-gold);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.ask-style-arcane .ask-timer::before {
+  left: -0.9rem;
+}
+.ask-style-arcane .ask-timer::after {
+  right: -0.9rem;
+}
+.ask-style-arcane .ask-timer-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7c5cff, #67e8f9);
+  box-shadow: 0 0 10px rgba(103, 232, 249, 0.6);
+  transform: none;
+  clip-path: inset(-12px calc(100% - var(--ask-progress, 1) * 100%) -12px -12px);
+  transition: clip-path 0.12s linear;
+}
+.ask-style-arcane .ask-timer-text {
+  font-family: 'Marcellus', 'Trajan Pro', 'Times New Roman', serif;
+  font-size: 0.75rem;
+  letter-spacing: 0.2em;
+  color: var(--q-violet);
+}
+.ask-style-arcane .ask-status {
+  margin-top: 1rem;
+  font-style: italic;
+  color: #c9bdf5;
+}
+
+/* Adjustments and terminal state overrides extracted from shared sections. */
+.ask-style-arcane .ask-label,
+.ask-style-arcane .ask-option,
+.ask-style-arcane .ask-timer-text {
+  text-transform: uppercase;
+}

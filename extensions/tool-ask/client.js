@@ -9,81 +9,150 @@ const MAX_OPTIONS = 8;
 const MAX_TIMEOUT_SECONDS = 3600;
 const PENDING_RETENTION_MS = 10000;
 
-const STYLE_NAMES = [
-  'testpaper', 'romance', 'message', 'lab', 'telegram', '8bit', 'topsecret', 'sailing',
-  'flightdeck', 'startrek', 'neon', 'nasa', 'wasteland', 'form', 'brutalist', 'medieval', 'arcane',
-  'flesh', 'tarot', 'moon', 'noir', 'corpo', 'solarpunk', 'gameshow', 'sports', 'banknote',
-  'nightlife', 'editorial', 'cleanroom', 'dossier', 'crt', 'tapedeck', 'tactical', 'scifi',
-  'legal', 'dystopian', 'stocktrading', 'winemenu', 'blackboard', 'loveletter', 'groupchat',
-  'console', 'win95', 'hifi', 'cyberpunk', 'solstice', 'scroll', 'magic', 'clean', 'casino',
-  'artdeco', 'fieldnotes', 'vellum', 'navigation', 'basecamp', 'default', 'neon80s', 'military',
-  'digitalform', 'bounty', 'eldritch', 'medical', 'wuxia', 'steampunk', 'pulp', 'synthwave',
-  'boudoir', 'leather', 'corruption', 'pact', 'deepsea', 'atomic50s', 'masseffect', 'gothic',
-  'glitch', 'wildwest', 'forum', 'diary', 'advguild', 'xianxia', 'hypno', 'folkhorror',
-  'apothecary', 'menhera', 'stainedglass', 'isekai', 'jrpg', 'classical', 'emergency', 'vn'
-];
+const DEFAULT_STYLE = 'default';
+const STYLE_INDEX_URL = '/api/extensions/tool-ask/styles';
+const STYLE_ID = /^[a-z0-9][a-z0-9-]*$/;
+const CLASS_NAME = /^[a-z][a-z0-9-]*$/;
 
-const KRISA_STYLES = new Set([
-  'editorial', 'cleanroom', 'dossier', 'crt', 'tapedeck', 'tactical', 'scifi', 'legal',
-  'dystopian', 'stocktrading', 'winemenu'
-]);
-const KIRSA2_STYLES = new Set(['fieldnotes', 'vellum', 'navigation', 'basecamp']);
-const HAIKU_STYLES = new Set([
-  'bounty', 'eldritch', 'medical', 'wuxia', 'steampunk', 'pulp', 'synthwave', 'boudoir',
-  'leather', 'corruption', 'pact', 'deepsea', 'atomic50s'
-]);
-const FABLE_STYLES = new Set(['masseffect', 'gothic', 'glitch', 'wildwest', 'forum', 'diary']);
-const OPUS_STYLES = new Set([
-  'advguild', 'xianxia', 'hypno', 'folkhorror', 'apothecary', 'menhera', 'stainedglass'
-]);
-const MUSE_STYLES = new Set(['isekai', 'jrpg', 'classical']);
-const STYLE_GROUP = new Map();
-for (const name of KRISA_STYLES) STYLE_GROUP.set(name, 'ask-group-krisa');
-for (const name of KIRSA2_STYLES) STYLE_GROUP.set(name, 'ask-group-kirsa2');
-for (const name of HAIKU_STYLES) STYLE_GROUP.set(name, 'ask-group-haiku');
-for (const name of FABLE_STYLES) STYLE_GROUP.set(name, 'ask-group-fable');
-for (const name of OPUS_STYLES) STYLE_GROUP.set(name, 'ask-group-opus');
-for (const name of MUSE_STYLES) STYLE_GROUP.set(name, 'ask-group-muse');
+const styleState = reactive({
+  entries: new Map(),
+  lookup: new Map(),
+  candidates: []
+});
 
 function normalizeStyleKey(value) {
   return String(value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
-const STYLE_LOOKUP = new Map(STYLE_NAMES.map(name => [normalizeStyleKey(name), name]));
-const STYLE_CANDIDATES = [...STYLE_LOOKUP].map(([key, value]) => ({ key, value }));
+function buildStyleLookup(ids) {
+  const lookup = new Map();
+  const candidates = [];
+  for (const id of ids) {
+    const key = normalizeStyleKey(id);
+    if (!key || lookup.has(key)) continue;
+    lookup.set(key, id);
+    candidates.push({ key, value: id });
+  }
+  return { lookup, candidates };
+}
 
-export function resolveStyle(value) {
+export function resolveStyle(value, styleIds) {
   const raw = typeof value === 'string' ? value.trim() : '';
   if (!raw) return null;
   const key = normalizeStyleKey(raw);
   if (!key) return null;
-  if (STYLE_LOOKUP.has(key)) return STYLE_LOOKUP.get(key);
+  const { lookup, candidates } = styleIds === undefined
+    ? { lookup: styleState.lookup, candidates: styleState.candidates }
+    : buildStyleLookup(styleIds);
+  if (lookup.has(key)) return lookup.get(key);
 
-  const best = closestMatch(key, STYLE_CANDIDATES, {
+  const best = closestMatch(key, candidates, {
     maxDistance: length => (length <= 4 ? 1 : length <= 8 ? 2 : 3)
   });
   return best ? best.value : null;
 }
 
-let stylesheetPromise = null;
+function resolveStyleSheet(source) {
+  const value = typeof source === 'string' ? source.trim() : '';
+  if (!value) return '';
+  return new URL(value, import.meta.url).href;
+}
 
-function ensureStyleStylesheet() {
-  if (typeof document === 'undefined') return Promise.resolve();
-  if (stylesheetPromise) return stylesheetPromise;
-  stylesheetPromise = new Promise((resolve, reject) => {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = new URL('./styles.css', import.meta.url).href;
-    link.dataset.toolAskStyles = '';
+function normalizeStyleEntries(data) {
+  const entries = new Map();
+  const list = Array.isArray(data?.styles) ? data.styles : [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const id = typeof item.id === 'string' ? item.id.trim() : '';
+    if (!STYLE_ID.test(id) || entries.has(id)) continue;
+    const classes = [];
+    if (Array.isArray(item.classes)) {
+      for (const className of item.classes) {
+        if (typeof className === 'string' && CLASS_NAME.test(className) && !classes.includes(className)) {
+          classes.push(className);
+        }
+      }
+    }
+    const sheets = [];
+    const sources = Array.isArray(item.sheets) && item.sheets.length > 0
+      ? item.sheets
+      : [`styles/${id}.css`];
+    for (const source of sources) {
+      const href = resolveStyleSheet(source);
+      if (href && !sheets.includes(href)) sheets.push(href);
+    }
+    if (sheets.length === 0) sheets.push(resolveStyleSheet(`styles/${id}.css`));
+    entries.set(id, { id, classes, sheets });
+  }
+  return entries;
+}
+
+function applyStyleIndex(data) {
+  const entries = normalizeStyleEntries(data);
+  if (!entries.has(DEFAULT_STYLE)) entries.set(DEFAULT_STYLE, fallbackStyleEntry(DEFAULT_STYLE));
+  const { lookup, candidates } = buildStyleLookup([...entries.keys()]);
+  styleState.entries = entries;
+  styleState.lookup = lookup;
+  styleState.candidates = candidates;
+}
+
+function fallbackStyleEntry(styleName) {
+  return {
+    id: styleName,
+    classes: [],
+    sheets: [resolveStyleSheet(`styles/${encodeURIComponent(styleName)}.css`)]
+  };
+}
+
+applyStyleIndex({ styles: [] });
+
+const askStyles = new Map();
+const askSheets = new Map();
+
+function ensureAskSheet(href) {
+  if (askSheets.has(href)) return askSheets.get(href);
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = href;
+  const loading = new Promise((resolve, reject) => {
     link.onload = () => resolve();
     link.onerror = () => {
-      stylesheetPromise = null;
-      link.remove();
-      reject(new Error('Failed to load ask card styles'));
+      if (link.parentNode) link.parentNode.removeChild(link);
+      if (askSheets.get(href) === loading) askSheets.delete(href);
+      reject(new Error(`Failed to load ask stylesheet ${href}`));
     };
-    document.head.append(link);
   });
-  return stylesheetPromise;
+  askSheets.set(href, loading);
+  document.head.appendChild(link);
+  return loading;
+}
+
+export function ensureAskStyle(name) {
+  if (typeof document === 'undefined') return Promise.resolve();
+  const styleName = resolveStyle(name) || DEFAULT_STYLE;
+  if (askStyles.has(styleName)) return askStyles.get(styleName);
+  const entry = styleState.entries.get(styleName) || fallbackStyleEntry(styleName);
+  const loading = Promise.all(entry.sheets.map(ensureAskSheet)).then(() => undefined, error => {
+    if (askStyles.get(styleName) === loading) askStyles.delete(styleName);
+    throw error;
+  });
+  askStyles.set(styleName, loading);
+  return loading;
+}
+
+async function loadStyleIndex() {
+  if (typeof fetch !== 'function') {
+    applyStyleIndex({ styles: [] });
+    return;
+  }
+  try {
+    const response = await fetch(STYLE_INDEX_URL, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    applyStyleIndex(await response.json());
+  } catch (error) {
+    console.error('Failed to load ask style index', error);
+    applyStyleIndex({ styles: [] });
+  }
 }
 
 const pending = reactive({});
@@ -161,7 +230,7 @@ function resultFor(state) {
 
 function ask(args, context) {
   const { question, options, timeoutSeconds } = normalizeAsk(args);
-  const style = resolveStyle(args?.style) || 'default';
+  const style = resolveStyle(args?.style) || DEFAULT_STYLE;
   const callId = typeof context?.callId === 'string' ? context.callId : '';
   const startedAt = Date.now();
   const state = reactive({
@@ -292,11 +361,11 @@ export const AskCard = {
     styleName() {
       const dataStyle = this.part?.data?.style;
       const requested = dataStyle === undefined || dataStyle === null ? this.args.style : dataStyle;
-      return resolveStyle(requested) || 'default';
+      return resolveStyle(requested) || DEFAULT_STYLE;
     },
     styleClass() {
-      const group = STYLE_GROUP.get(this.styleName);
-      return group ? [`ask-style-${this.styleName}`, group] : [`ask-style-${this.styleName}`];
+      const entry = styleState.entries.get(this.styleName);
+      return [`ask-style-${this.styleName}`, ...(entry ? entry.classes : [])];
     },
     timeoutSeconds() {
       if (this.live) return Number(this.live.timeoutSeconds) || 0;
@@ -374,7 +443,7 @@ export const AskCard = {
   methods: {
     ensureTheme() {
       if (!this.styleName) return;
-      ensureStyleStylesheet().catch(() => {});
+      ensureAskStyle(this.styleName).catch(error => console.error(error));
     },
     restartTicking() {
       this.stopTicking();
@@ -455,8 +524,16 @@ export const AskCard = {
   `
 };
 
+function styleNames() {
+  return [...styleState.entries.keys()];
+}
+
 export function setup(api) {
-  return api.tools.register({
+  const styleProperty = reactive({
+    type: 'string',
+    description: styleNames().join(', ')
+  });
+  const dispose = api.tools.register({
     id: TOOL_ID,
     name: TOOL_NAME,
     pendingLabel: 'Waiting for an answer',
@@ -465,10 +542,7 @@ export function setup(api) {
     parameters: {
       type: 'object',
       properties: {
-        style: {
-          type: 'string',
-          description: STYLE_NAMES.join(', ')
-        },
+        style: styleProperty,
         question: {
           type: 'string',
           description: 'The question shown to the user.'
@@ -491,4 +565,8 @@ export function setup(api) {
       return ask(args, context);
     }
   });
+  loadStyleIndex().then(() => {
+    styleProperty.description = styleNames().join(', ');
+  });
+  return dispose;
 }

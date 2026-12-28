@@ -1,0 +1,81 @@
+/* === scifi (krisa / 14 / starship) === */
+/* @ask-classes ask-group-krisa */
+.ask-style-scifi.ask-card,
+.ask-style-scifi .ask-card {
+  max-width: none;
+  --ask-surface: linear-gradient(90deg, #ff9c3f 0 9px, transparent 9px),
+    linear-gradient(180deg, #0d1220, #080b15);
+  --ask-ink: #e2e8f7;
+  --ask-muted: #8b95b0;
+  --ask-line: rgba(180, 140, 255, 0.26);
+  --ask-accent: #b48cff;
+  --ask-accent-ink: #0b0f1a;
+  --ask-btn: rgba(180, 140, 255, 0.12);
+  --ask-btn-hover: rgba(180, 140, 255, 0.26);
+  --ask-track: #151b2c;
+  --ask-radius: 16px 6px 6px 16px;
+  --ask-timer-h: 12px;
+  --ask-timer-round: 999px;
+  --ask-font: "Chakra Petch", "IBM Plex Sans", sans-serif;
+  gap: 0.75rem;
+  padding: 1rem 1.05rem 1rem 1.6rem;
+  box-shadow: 0 22px 44px -32px #000;
+}
+.ask-style-scifi .ask-label {
+  align-self: flex-end;
+  padding: 0.16rem 0.7rem;
+  border-radius: 999px;
+  background: #ff9c3f;
+  color: #10131f;
+  font-size: 0.58rem;
+  letter-spacing: 0.22em;
+}
+.ask-style-scifi .ask-question {
+  font-size: 1.18rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.ask-style-scifi .ask-options {
+  counter-reset: lcars;
+  gap: 0.4rem;
+}
+.ask-style-scifi .ask-option {
+  border: none;
+  border-radius: 999px;
+  padding: 0.45rem 1rem;
+  background: rgba(180, 140, 255, 0.16);
+  font-size: 0.88rem;
+  letter-spacing: 0.03em;
+}
+.ask-style-scifi .ask-option::before {
+  counter-increment: lcars;
+  content: counter(lcars, decimal-leading-zero) " ";
+  color: #4fd6c8;
+  font-size: 0.78em;
+  letter-spacing: 0.1em;
+}
+.ask-style-scifi .ask-option:hover:not(:disabled) {
+  background: #4fd6c8;
+  color: #06131a;
+}
+.ask-style-scifi .ask-option:hover:not(:disabled)::before {
+  color: #06131a;
+}
+.ask-style-scifi .ask-option.selected {
+  background: #ff9c3f;
+  color: #10131f;
+}
+.ask-style-scifi .ask-option.selected::before {
+  color: #10131f;
+}
+.ask-style-scifi .ask-timer-fill {
+  background: linear-gradient(90deg, #4fd6c8, #b48cff 52%, #ff9c3f);
+}
+.ask-style-scifi .ask-timer-text {
+  color: #4fd6c8;
+  letter-spacing: 0.1em;
+}
+.ask-style-scifi .ask-status {
+  border-radius: 999px;
+  padding-inline: 0.9rem;
+}

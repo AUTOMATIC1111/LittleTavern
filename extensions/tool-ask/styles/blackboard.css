@@ -1,0 +1,115 @@
+/* === blackboard (claude-opus-5.5-high.css / 01 / chalk) === */
+.ask-style-blackboard .ask-card {
+  max-width: none;
+  position: relative;
+  width: 100%;
+  margin: 0.9rem 0;
+  padding: 1rem 1.15rem 1rem;
+  border: 8px solid #7a5232;
+  border-radius: 4px;
+  color: rgba(250, 250, 245, 0.92);
+  font-family: "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", cursive;
+  line-height: 1.5;
+  background:
+    radial-gradient(ellipse at 20% 15%, rgba(255, 255, 255, 0.08), transparent 45%),
+    radial-gradient(ellipse at 80% 70%, rgba(255, 255, 255, 0.05), transparent 50%),
+    linear-gradient(160deg, #2f5141, #233e31 60%, #1e3529);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.35),
+    inset 0 0 40px rgba(0, 0, 0, 0.35),
+    0 8px 20px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.ask-style-blackboard .ask-label {
+  display: inline-block;
+  padding-bottom: 0.1rem;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.35);
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.ask-style-blackboard .ask-label::before { content: "✎ "; }
+.ask-style-blackboard .ask-question {
+  margin-top: 0.5rem;
+  font-size: 1.2rem;
+  text-shadow: 0 0 1px rgba(255, 255, 255, 0.5);
+}
+.ask-style-blackboard .ask-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+}
+.ask-style-blackboard .ask-option {
+  padding: 0.5rem 0.8rem;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.ask-style-blackboard .ask-option:hover:not(:disabled) {
+  border-color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+.ask-style-blackboard .ask-option:disabled { cursor: default; }
+.ask-style-blackboard .ask-option.selected {
+  border-color: #f7e27e;
+  background: rgba(247, 226, 126, 0.08);
+  color: #f7e27e;
+  box-shadow: 0 0 0 2px rgba(247, 226, 126, 0.22);
+}
+.ask-style-blackboard .ask-option.dimmed {
+  opacity: 0.38;
+  text-decoration: line-through;
+}
+/* the chalk tray: a wooden ledge with a stick of chalk that wears down */
+.ask-style-blackboard .ask-timer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 1rem -1.15rem -1rem;
+  padding: 0.55rem 1.15rem 0.6rem;
+  background: linear-gradient(#5d3e22, #7a5232 35%, #5d3e22);
+  box-shadow: inset 0 3px 4px rgba(0, 0, 0, 0.45);
+}
+.ask-style-blackboard .ask-timer {
+  position: relative;
+  flex: 1;
+  height: 9px;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.45));
+}
+.ask-style-blackboard .ask-timer-fill {
+  position: absolute;
+  inset: 0;
+  transform: none;
+  border-radius: 2px 4px 4px 2px;
+  background: linear-gradient(180deg, #ffffff, #ece9df 55%, #cfcabd);
+  clip-path: inset(0 calc((1 - var(--ask-progress, 1)) * 100%) 0 0 round 3px);
+  transition: clip-path 0.1s linear;
+}
+.ask-style-blackboard .ask-timer-text {
+  min-width: 2.5em;
+  color: #f3e9d2;
+  font-size: 0.85rem;
+  text-align: right;
+}
+.ask-style-blackboard .ask-status {
+  margin-top: 0.9rem;
+  padding-top: 0.5rem;
+  border-top: 2px dashed rgba(255, 255, 255, 0.25);
+  font-size: 0.95rem;
+}
+.ask-style-blackboard .ask-status-timeout { color: #ffb3b3; }
+.ask-style-blackboard .ask-status-canceled { color: rgba(255, 255, 255, 0.6); }
+
+/* Love Letter */
+
+/* Adjustments and terminal state overrides extracted from shared sections. */
+.ask-style-blackboard .ask-timer-row.is-terminal > .ask-status {
+  left: 1.15rem;
+  right: 1.15rem;
+}

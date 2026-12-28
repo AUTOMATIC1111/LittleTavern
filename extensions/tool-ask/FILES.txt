@@ -1,4 +1,7 @@
-client.js: ask tool definition with optional style names and typo-tolerant matching, pending clickable answer state, frozen timer results, lazy theme stylesheet loading, timeout and cancellation results, and ask card component that swaps the timer for the terminal status in place
-style.css: shared ask card style wrapper and muted answered timer base styles
-styles.css: 90 scoped ask card theme styles across haiku, fable, opus, muse, neon, carbon, and earlier collections, terminal status placement in the timer slot, and freeze rule hooks
+client.js: ask tool definition with a non-blocking server-indexed reactive style catalog and built-in default fallback, typo-tolerant style matching, pending clickable answer state, frozen timer results, on-demand stylesheet loading from indexed classes and sheets, timeout and cancellation results, and ask card component that swaps the timer for the terminal status in place
+server.js: style index route enumerating styles/*.css, skipping @ask-base group stylesheets, parsing @ask-classes metadata, resolving group base sheets, and caching by file mtimes
+style.css: shared ask card style wrapper, muted answered timer base styles, default timer fill, shared terminal status row layout, and freeze rule hooks
+styles/<id>.css: one isolated ask card stylesheet per selectable style, each scoped under its own .ask-style-<id> class, with an optional @ask-classes comment listing extra wrapper classes
+styles/ask-group-<group>.css: shared group base stylesheets for the krisa, kirsa2, haiku, fable, opus, and muse style groups, marked with @ask-base and loaded with the styles that name them
 tests/tool-ask.test.js: ask tool registration, style name resolution, argument normalization, clicked answers, frozen timers, timeout, cancellation, and font route tests
+tests/tool-ask-styles.test.js: per-style stylesheet and group base isolation, server style index, and index-driven on-demand loading checks

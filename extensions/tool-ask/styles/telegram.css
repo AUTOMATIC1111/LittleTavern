@@ -1,0 +1,146 @@
+/* === telegram (fable5.2 / 07 / Telegram) === */
+/* Telegram · historical, analog, wartime
+   Every wrapped line of the question is its own pasted paper strip. Answers
+   are strips too; the chosen one is circled in red pencil. Morse-tape timer. */
+.ask-style-telegram .ask-card {
+  max-width: none;
+  --q-paper: #e9d9a9;
+  --q-strip: #f7efd4;
+  --q-ink: #2a2118;
+  --q-red: #a8321f;
+  display: block;
+  width: 100%;
+  
+  margin: 0.75rem 0 0.25rem;
+  padding: 0.85rem 1.15rem 1.15rem;
+  color: var(--q-ink);
+  font-family: 'Special Elite', 'Courier Prime', 'Courier New', monospace;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  background: linear-gradient(180deg, rgba(120, 80, 20, 0.08), transparent 30%, rgba(120, 80, 20, 0.14)), var(--q-paper);
+  border: 1px solid #b9a36a;
+  border-radius: 2px;
+  box-shadow: 0 12px 24px -12px rgba(0, 0, 0, 0.75);
+}
+.ask-style-telegram .ask-card::before {
+  content: "POSTAL TELEGRAPH SERVICE";
+  display: block;
+  text-align: center;
+  font-family: 'Playfair Display', 'Times New Roman', serif;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.32em;
+  opacity: 0.75;
+}
+.ask-style-telegram .ask-label {
+  display: block;
+  margin: 0.3rem 0 0.95rem;
+  padding: 0.3rem 0 0.2rem;
+  border-top: 3px double var(--q-ink);
+  border-bottom: 3px double var(--q-ink);
+  text-align: center;
+  font-family: 'Playfair Display', 'Times New Roman', serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.4em;
+  text-indent: 0.4em;
+  text-transform: uppercase;
+}
+.ask-style-telegram .ask-question {
+  display: inline;
+  padding: 0.24em 0.5em 0.12em;
+  background: var(--q-strip);
+  box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.3);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  font-size: 1.05rem;
+  line-height: 2.05;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ask-style-telegram .ask-question::after {
+  content: " STOP";
+  color: var(--q-red);
+  opacity: 0.85;
+}
+.ask-style-telegram .ask-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.7rem;
+  margin-top: 1.05rem;
+}
+.ask-style-telegram .ask-option {
+  appearance: none;
+  position: relative;
+  padding: 0.32em 0.7em 0.2em;
+  border: 0;
+  border-radius: 0;
+  background: var(--q-strip);
+  color: var(--q-ink);
+  font-size: 0.92rem;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.3);
+  transition: background-color 0.15s;
+}
+.ask-style-telegram .ask-option:not(:disabled):hover {
+  background: #fffbea;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.22em;
+}
+.ask-style-telegram .ask-option:focus-visible {
+  outline: 2px solid var(--q-red);
+  outline-offset: 2px;
+}
+.ask-style-telegram .ask-option:disabled {
+  cursor: default;
+}
+.ask-style-telegram .ask-option.selected::after {
+  content: "";
+  position: absolute;
+  inset: -0.3em -0.45em;
+  border: 2px solid var(--q-red);
+  border-radius: 50% 46% 52% 48% / 58% 50% 54% 46%;
+  pointer-events: none;
+}
+.ask-style-telegram .ask-option.dimmed {
+  opacity: 0.5;
+}
+.ask-style-telegram .ask-timer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 1.15rem;
+}
+.ask-style-telegram .ask-timer-row::before {
+  content: "TIME";
+  font-size: 0.7rem;
+  letter-spacing: 0.2em;
+}
+.ask-style-telegram .ask-timer {
+  flex: 1;
+  height: 5px;
+  background: linear-gradient(90deg, rgba(42, 33, 24, 0.2) 0 5px, transparent 5px 10px, rgba(42, 33, 24, 0.2) 10px 15px, transparent 15px 20px, rgba(42, 33, 24, 0.2) 20px 36px, transparent 36px 44px) 0 0 / 44px 100%;
+}
+.ask-style-telegram .ask-timer-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--q-ink) 0 5px, transparent 5px 10px, var(--q-ink) 10px 15px, transparent 15px 20px, var(--q-ink) 20px 36px, transparent 36px 44px) 0 0 / 44px 100%;
+  transform: none;
+  clip-path: inset(0 calc(100% - var(--ask-progress, 1) * 100%) 0 0);
+  transition: clip-path 0.12s linear;
+}
+.ask-style-telegram .ask-timer-text {
+  min-width: 3ch;
+  font-size: 0.95rem;
+  letter-spacing: 0.05em;
+}
+.ask-style-telegram .ask-status {
+  margin-top: 1rem;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--q-red);
+}

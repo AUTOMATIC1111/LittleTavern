@@ -1,0 +1,85 @@
+/* === cleanroom (krisa / 04 / lab) === */
+/* @ask-classes ask-group-krisa */
+.ask-style-cleanroom.ask-card,
+.ask-style-cleanroom .ask-card {
+  max-width: none;
+  --ask-surface: linear-gradient(180deg, #ffffff, #f2f7f9);
+  --ask-ink: #10262c;
+  --ask-muted: #5d7d86;
+  --ask-line: rgba(14, 155, 181, 0.26);
+  --ask-accent: #0e9bb5;
+  --ask-accent-ink: #ffffff;
+  --ask-btn: #ffffff;
+  --ask-btn-hover: #e8f6f9;
+  --ask-track: #dfeaee;
+  --ask-radius: 6px;
+  --ask-timer-h: 9px;
+  --ask-timer-round: 2px;
+  --ask-font: "IBM Plex Sans", system-ui, sans-serif;
+  padding-top: 1.15rem;
+  box-shadow: 0 18px 36px -26px rgba(6, 40, 48, 0.7);
+}
+.ask-style-cleanroom .ask-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  border-radius: 6px 6px 0 0;
+  background: repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.85) 0 1px,
+      transparent 1px 14px
+    ),
+    linear-gradient(90deg, #0e9bb5, #37c9a8);
+}
+.ask-style-cleanroom .ask-label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.63rem;
+  letter-spacing: 0.2em;
+  color: #0e9bb5;
+}
+.ask-style-cleanroom .ask-label::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: #0e9bb5;
+  border-radius: 1px;
+  box-shadow: 0 0 0 3px rgba(14, 155, 181, 0.16);
+}
+.ask-style-cleanroom .ask-question {
+  font-size: 1.06rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.ask-style-cleanroom .ask-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.45rem;
+}
+.ask-style-cleanroom .ask-option {
+  border-radius: 4px;
+  box-shadow: inset 3px 0 0 rgba(14, 155, 181, 0.35);
+  padding-left: 0.85rem;
+}
+.ask-style-cleanroom .ask-option:hover:not(:disabled) {
+  box-shadow: inset 3px 0 0 #0e9bb5, 0 4px 12px -8px rgba(14, 155, 181, 0.9);
+}
+.ask-style-cleanroom .ask-option.selected {
+  box-shadow: inset 3px 0 0 rgba(255, 255, 255, 0.7);
+}
+.ask-style-cleanroom .ask-timer {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(16, 38, 44, 0.16) 0 1px,
+    transparent 1px 10%
+  );
+}
+.ask-style-cleanroom .ask-timer-fill {
+  background: linear-gradient(90deg, #0e9bb5, #37c9a8);
+}
+.ask-style-cleanroom .ask-timer-text {
+  font-family: "Space Mono", monospace;
+  color: #0e7f95;
+}

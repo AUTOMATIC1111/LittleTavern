@@ -1,0 +1,140 @@
+/* === win95 (claude-opus-5.5-high.css / 08 / win95) === */
+.ask-style-win95 .ask-card {
+  width: 100%;
+  max-width: 30rem;
+  margin: 0.9rem 0;
+  padding: 3px;
+  border-radius: 0;
+  background: #c0c0c0;
+  color: #000;
+  font-family: Tahoma, "MS Sans Serif", "Segoe UI", sans-serif;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  box-shadow:
+    inset -1px -1px #0a0a0a, inset 1px 1px #dfdfdf,
+    inset -2px -2px #808080, inset 2px 2px #fff,
+    4px 4px 0 rgba(0, 0, 0, 0.35);
+}
+.ask-style-win95 .ask-label {
+  display: flex;
+  align-items: center;
+  padding: 3px 3px 3px 6px;
+  background: linear-gradient(90deg, #000080, #1084d0);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.ask-style-win95 .ask-label::after {
+  content: "✕";
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 14px;
+  margin-left: auto;
+  background: #c0c0c0;
+  color: #000;
+  font-size: 0.6rem;
+  line-height: 1;
+  box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+}
+.ask-style-win95 .ask-question {
+  position: relative;
+  min-height: 56px;
+  padding: 16px 14px 6px 60px;
+}
+.ask-style-win95 .ask-question::before {
+  content: "?";
+  position: absolute;
+  left: 14px;
+  top: 12px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #6b97ff, #0033cc);
+  box-shadow: 1px 1px 0 #000;
+  color: #fff;
+  font-family: "Times New Roman", serif;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+.ask-style-win95 .ask-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px 12px;
+}
+.ask-style-win95 .ask-option {
+  min-width: 84px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 0;
+  background: #c0c0c0;
+  color: #000;
+  cursor: pointer;
+  box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+}
+.ask-style-win95 .ask-option:focus-visible { outline: 1px dotted #000; outline-offset: -5px; }
+.ask-style-win95 .ask-option:active:not(:disabled),
+.ask-style-win95 .ask-option.selected {
+  padding: 5px 11px 3px 13px;
+  box-shadow: inset -1px -1px #fff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px #808080;
+}
+.ask-style-win95 .ask-option:disabled { cursor: default; }
+.ask-style-win95 .ask-option.selected { font-weight: 700; }
+.ask-style-win95 .ask-option.dimmed { color: #808080; text-shadow: 1px 1px 0 #fff; }
+.ask-style-win95 .ask-timer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 12px 12px;
+}
+.ask-style-win95 .ask-timer {
+  position: relative;
+  flex: 1;
+  height: 20px;
+  background: #fff;
+  box-shadow: inset -1px -1px #fff, inset 1px 1px #808080, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a;
+}
+.ask-style-win95 .ask-timer-fill {
+  position: absolute;
+  inset: 4px;
+  transform: none;
+  background: repeating-linear-gradient(90deg, #000080 0 9px, transparent 9px 11px);
+  clip-path: inset(0 calc((1 - var(--ask-progress, 1)) * 100%) 0 0);
+  transition: clip-path 0.1s linear;
+}
+.ask-style-win95 .ask-timer-text {
+  min-width: 3.2rem;
+  padding: 2px 8px;
+  font-size: 0.8rem;
+  text-align: center;
+  box-shadow: inset 1px 1px #808080, inset -1px -1px #fff;
+}
+.ask-style-win95 .ask-status {
+  display: flex;
+  gap: 6px;
+  margin: 0 12px 12px;
+  padding: 4px 8px;
+  font-size: 0.85rem;
+  box-shadow: inset 1px 1px #808080, inset -1px -1px #fff;
+}
+.ask-style-win95 .ask-status-timeout::before { content: "⚠"; color: #a07000; }
+.ask-style-win95 .ask-status-canceled::before { content: "ⓘ"; color: #000080; }
+
+/* Hi-Fi Deck */
+
+/* Adjustments and terminal state overrides extracted from shared sections. */
+.ask-style-win95 .ask-timer-row.is-terminal > .ask-status {
+  display: flex;
+  gap: 6px;
+  padding: 4px 8px;
+  box-shadow: inset 1px 1px #808080, inset -1px -1px #fff;
+}
+
+.ask-style-win95 .ask-timer-fill {
+  width: auto;
+  height: auto;
+}

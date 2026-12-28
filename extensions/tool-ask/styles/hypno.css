@@ -1,0 +1,23 @@
+/* === hypno (claude-opus-5.5-low / 23 / hypno) === */
+/* @ask-classes ask-group-opus */
+.ask-style-hypno .ask-card{font-family:'Tilt Neon',sans-serif;color:#ffe0ff;background:#06000a;border:1px solid #c83aff66;border-radius:18px;padding:1.6rem 1.3rem 1.2rem;overflow:hidden;text-align:center}
+.ask-style-hypno .ask-card::before{content:"";position:absolute;left:50%;top:50%;width:900px;height:900px;margin:-450px 0 0 -450px;background:repeating-conic-gradient(from 0deg,#ff3ad41a 0 10deg,transparent 10deg 20deg),repeating-radial-gradient(circle,#8a3aff22 0 10px,transparent 10px 24px);animation: spin 180s linear infinite;pointer-events:none}
+.ask-style-hypno .ask-card::after{content:"";position:absolute;inset:0;background:radial-gradient(circle,transparent 20%,#06000a 75%);animation:vign 5s ease-in-out infinite;pointer-events:none}
+@keyframes vign{50%{opacity:.7}}
+.ask-style-hypno .ask-card>*{position:relative;z-index:1}
+.ask-style-hypno .ask-label{color:#c83aff;letter-spacing:.6em;font-size:.75rem;margin-bottom:.4rem;text-shadow:0 0 8px #c83aff}
+.ask-style-hypno .ask-label::before{content:"◉ "}
+.ask-style-hypno .ask-question{font-size:1.35rem;margin-bottom:1.2rem;text-shadow:0 0 14px #ff3ad4}
+.ask-style-hypno .ask-options{justify-content:center}
+.ask-style-hypno .ask-option{background:#06000acc;border:1px solid #ff3ad488;border-radius:999px;color:#ffc8f4;padding:.45rem 1.3rem;transition:.3s}
+.ask-style-hypno .ask-option:not(:disabled):hover{box-shadow:0 0 18px #ff3ad4,inset 0 0 10px #ff3ad455;color:#fff}
+.ask-style-hypno .ask-option.selected{background:#ff3ad4;color:#06000a;box-shadow:0 0 24px #ff3ad4}
+.ask-style-hypno .ask-option.dimmed{opacity:.25}
+.ask-style-hypno .ask-timer-row{margin-top:1.3rem}
+.ask-style-hypno .ask-timer{height:6px;background:#1a0020;border-radius:6px}
+.ask-style-hypno .ask-timer-fill{background:linear-gradient(90deg,#8a3aff,#ff3ad4);box-shadow:0 0 10px #ff3ad4;border-radius:6px}
+.ask-style-hypno .ask-timer-text{color:#ff8ae8}
+.ask-style-hypno .ask-status{margin-top:1rem;color:#c88ad8;font-style:italic}
+.ask-style-hypno .ask-status::before{content:"…and wake. "}
+
+@keyframes spin{to{transform:rotate(360deg)}}

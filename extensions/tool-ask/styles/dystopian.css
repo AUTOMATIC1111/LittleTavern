@@ -1,0 +1,101 @@
+/* === dystopian (krisa / 27 / dystopian) === */
+/* @ask-classes ask-group-krisa */
+.ask-style-dystopian.ask-card,
+.ask-style-dystopian .ask-card {
+  --ask-surface: repeating-linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.018) 0 2px,
+      transparent 2px 4px
+    ),
+    linear-gradient(180deg, #1a1b1d, #131415);
+  --ask-ink: #f2f2f0;
+  --ask-muted: #8b8b88;
+  --ask-line: rgba(255, 255, 255, 0.12);
+  --ask-accent: #e4002b;
+  --ask-accent-ink: #ffffff;
+  --ask-btn: rgba(255, 255, 255, 0.04);
+  --ask-btn-hover: rgba(228, 0, 43, 0.14);
+  --ask-track: #0d0d0e;
+  --ask-radius: 0px;
+  --ask-timer-h: 12px;
+  --ask-timer-round: 0px;
+  --ask-font: "IBM Plex Sans", system-ui, sans-serif;
+  --ask-display: "Oswald", sans-serif;
+  gap: 0.75rem;
+  padding: 1.05rem 1.1rem 1rem 1.25rem;
+  border-left: 6px solid #e4002b;
+  box-shadow: 0 22px 40px -30px #000;
+}
+.ask-style-dystopian .ask-label {
+  font-family: "Oswald", sans-serif;
+  font-size: 0.58rem;
+  letter-spacing: 0.34em;
+  color: #e4002b;
+}
+.ask-style-dystopian .ask-label::before {
+  content: "◼ ";
+}
+.ask-style-dystopian .ask-question {
+  font-size: 1.38rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+}
+.ask-style-dystopian .ask-options {
+  counter-reset: citizen;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.3rem;
+}
+.ask-style-dystopian .ask-option {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  border: none;
+  border-left: 2px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.94rem;
+  letter-spacing: 0.02em;
+}
+.ask-style-dystopian .ask-option::before {
+  counter-increment: citizen;
+  content: counter(citizen, decimal-leading-zero);
+  font-family: "Oswald", sans-serif;
+  font-size: 1.3rem;
+  font-weight: 300;
+  line-height: 1;
+  color: #e4002b;
+  opacity: 0.75;
+}
+.ask-style-dystopian .ask-option:hover:not(:disabled) {
+  border-left-color: #e4002b;
+  padding-left: 0.95rem;
+}
+.ask-style-dystopian .ask-option.selected {
+  border-left-color: #ffffff;
+}
+.ask-style-dystopian .ask-option.selected::before {
+  color: #ffffff;
+  opacity: 1;
+}
+.ask-style-dystopian .ask-timer-fill {
+  background: repeating-linear-gradient(
+    90deg,
+    #e4002b 0 14px,
+    #8d0019 14px 17px
+  );
+}
+.ask-style-dystopian .ask-timer-text {
+  font-family: "Oswald", sans-serif;
+  letter-spacing: 0.14em;
+  color: #f2f2f0;
+  text-transform: uppercase;
+}
+.ask-style-dystopian .ask-status {
+  border-radius: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.7rem;
+}

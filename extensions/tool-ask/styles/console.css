@@ -1,0 +1,128 @@
+/* === console (claude-opus-5.5-high.css / 04 / terminal) === */
+.ask-style-console .ask-card {
+  max-width: none;
+  position: relative;
+  width: 100%;
+  margin: 0.9rem 0;
+  padding: 0 1rem 0.9rem;
+  border: 1px solid #1f3a26;
+  border-radius: 6px;
+  background: #070b08;
+  color: #5cff9d;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  text-shadow: 0 0 6px rgba(92, 255, 157, 0.35);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+.ask-style-console .ask-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(transparent 0 2px, rgba(0, 0, 0, 0.22) 2px 3px);
+}
+.ask-style-console .ask-label {
+  display: flex;
+  align-items: center;
+  margin: 0 -1rem 0.75rem;
+  padding: 0.35rem 1rem;
+  border-bottom: 1px solid #1f3a26;
+  background: #0f1a12;
+  color: #3fae6c;
+  font-size: 0.75rem;
+  text-shadow: none;
+}
+.ask-style-console .ask-label::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 2.3rem;
+  border-radius: 50%;
+  background: #ff5f56;
+  box-shadow: 0.85rem 0 #ffbd2e, 1.7rem 0 #27c93f;
+}
+.ask-style-console .ask-label::after { content: ".sh — 80×24"; }
+.ask-style-console .ask-question { color: #c8ffd9; }
+.ask-style-console .ask-question::before { content: "$ "; color: #5cff9d; }
+.ask-style-console .ask-card-pending .ask-question::after {
+  content: "▋";
+  margin-left: 0.2em;
+  animation: terminal-blink 1.1s steps(1) infinite;
+}
+@keyframes terminal-blink { 50% { opacity: 0; } }
+.ask-style-console .ask-options {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  margin-top: 0.6rem;
+}
+.ask-style-console .ask-option {
+  margin-left: -0.5rem;
+  padding: 0.15rem 0.5rem;
+  border: 0;
+  background: transparent;
+  color: #5cff9d;
+  text-align: left;
+  cursor: pointer;
+}
+.ask-style-console .ask-option::before {
+  content: "[" attr(data-option-index) "] ";
+  color: #3fae6c;
+}
+.ask-style-console .ask-option:hover:not(:disabled),
+.ask-style-console .ask-option.selected {
+  background: #5cff9d;
+  color: #07110a;
+  text-shadow: none;
+}
+.ask-style-console .ask-option:hover:not(:disabled)::before,
+.ask-style-console .ask-option.selected::before { color: #07110a; }
+.ask-style-console .ask-option:disabled { cursor: default; }
+.ask-style-console .ask-option.selected::after { content: "  ◀ executed"; opacity: 0.7; }
+.ask-style-console .ask-option.dimmed {
+  color: #24603b;
+  text-shadow: none;
+}
+.ask-style-console .ask-option.dimmed::before { color: #24603b; }
+.ask-style-console .ask-timer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.8rem;
+}
+.ask-style-console .ask-timer {
+  position: relative;
+  flex: 1;
+  height: 1rem;
+  border: 1px solid #2c6b44;
+}
+.ask-style-console .ask-timer-fill {
+  position: absolute;
+  inset: 2px;
+  transform: none;
+  background: repeating-linear-gradient(90deg, #5cff9d 0 7px, transparent 7px 10px);
+  clip-path: inset(0 calc((1 - var(--ask-progress, 1)) * 100%) 0 0);
+  transition: clip-path 0.1s linear;
+}
+.ask-style-console .ask-timer-text { color: #8affb8; }
+.ask-style-console .ask-timer-text::before { content: "eta "; color: #3fae6c; }
+.ask-style-console .ask-timer-row:is([data-seconds-left="0"], [data-seconds-left="1"], [data-seconds-left="2"], [data-seconds-left="3"], [data-seconds-left="4"], [data-seconds-left="5"]) .ask-timer-text { color: #ff5f56; }
+.ask-style-console .ask-timer-row:is([data-seconds-left="0"], [data-seconds-left="1"], [data-seconds-left="2"], [data-seconds-left="3"], [data-seconds-left="4"], [data-seconds-left="5"]) .ask-timer-fill {
+  background: repeating-linear-gradient(90deg, #ff5f56 0 7px, transparent 7px 10px);
+}
+.ask-style-console .ask-status { margin-top: 0.8rem; }
+.ask-style-console .ask-status-timeout { color: #ff5f56; }
+.ask-style-console .ask-status-timeout::before { content: "[ERR] ETIMEDOUT: "; }
+.ask-style-console .ask-status-canceled { color: #ffbd2e; }
+.ask-style-console .ask-status-canceled::before { content: "^C "; }
+
+/* Lab Notebook */
+
+/* Adjustments and terminal state overrides extracted from shared sections. */
+.ask-style-console .ask-timer-fill {
+  width: auto;
+  height: auto;
+}

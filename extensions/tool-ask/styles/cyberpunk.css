@@ -1,0 +1,110 @@
+/* === cyberpunk (claude-opus-5.5-high.css / 15 / neon) === */
+.ask-style-cyberpunk .ask-card {
+  max-width: none;
+  position: relative;
+  width: 100%;
+  margin: 0.9rem 0;
+  padding: 1.1rem 1.3rem 1.1rem 1.35rem;
+  border-left: 4px solid #fcee0a;
+  background: linear-gradient(135deg, #15151f, #0b0b12);
+  color: #e8e8f0;
+  font-family: Chakra Petch, "Segoe UI", sans-serif;
+  line-height: 1.4;
+  clip-path: polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%);
+}
+.ask-style-cyberpunk .ask-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 34px;
+  height: 34px;
+  background: linear-gradient(225deg, transparent 0 16px, #fcee0a 16px 18px, transparent 18px);
+}
+.ask-style-cyberpunk .ask-label {
+  display: inline-block;
+  padding: 0.15rem 1rem 0.15rem 0.5rem;
+  background: #fcee0a;
+  color: #0b0b12;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+.ask-style-cyberpunk .ask-label::before { content: "// "; }
+.ask-style-cyberpunk .ask-question {
+  margin-top: 0.6rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+  text-shadow: 1px 0 rgba(255, 42, 109, 0.55), -1px 0 rgba(5, 217, 232, 0.45);
+}
+.ask-style-cyberpunk .ask-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.95rem;
+}
+.ask-style-cyberpunk .ask-option {
+  padding: 0.5rem 1.1rem 0.5rem 0.8rem;
+  border: 1px solid #ff2a6d;
+  border-radius: 0;
+  background: transparent;
+  color: #ff5c8d;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
+  transition: background 0.12s, color 0.12s;
+}
+.ask-style-cyberpunk .ask-option::before { content: "▸ "; }
+.ask-style-cyberpunk .ask-option:focus-visible { outline: none; box-shadow: inset 0 0 0 2px #05d9e8; }
+.ask-style-cyberpunk .ask-option:hover:not(:disabled) { background: #ff2a6d; color: #0b0b12; }
+.ask-style-cyberpunk .ask-option:disabled { cursor: default; }
+.ask-style-cyberpunk .ask-option.selected { border-color: #fcee0a; background: #fcee0a; color: #0b0b12; }
+.ask-style-cyberpunk .ask-option.dimmed { border-color: #3a3a4a; color: #5a5a6a; }
+.ask-style-cyberpunk .ask-timer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 1rem;
+}
+.ask-style-cyberpunk .ask-timer {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  margin: 0 4px;
+  background: #1e1e2c;
+  transform: skewX(-20deg);
+}
+.ask-style-cyberpunk .ask-timer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), #0b0b12 calc(10% - 2px) 10%);
+}
+.ask-style-cyberpunk .ask-timer-fill {
+  position: absolute;
+  inset: 0;
+  transform: none;
+  background: linear-gradient(90deg, #ff2a6d, #fcee0a 55%, #05d9e8);
+  clip-path: inset(0 calc((1 - var(--ask-progress, 1)) * 100%) 0 0);
+  transition: clip-path 0.1s linear;
+}
+.ask-style-cyberpunk .ask-timer-text { color: #fcee0a; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; font-weight: 700; }
+.ask-style-cyberpunk .ask-status {
+  margin-top: 1rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.ask-style-cyberpunk .ask-status-timeout { color: #ff2a6d; }
+.ask-style-cyberpunk .ask-status-timeout::before { content: "// ERR: "; }
+.ask-style-cyberpunk .ask-status-canceled { color: #05d9e8; }
+.ask-style-cyberpunk .ask-status-canceled::before { content: "// ABORT: "; }
+
+/* Bridge Console */

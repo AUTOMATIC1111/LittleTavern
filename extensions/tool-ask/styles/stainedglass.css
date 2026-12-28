@@ -1,0 +1,19 @@
+/* === stainedglass (claude-opus-5.5-low / 30 / glass) === */
+/* @ask-classes ask-group-opus */
+.ask-style-stainedglass .ask-card{font-family:'Marcellus',serif;color:#fff8e8;background:conic-gradient(from 30deg at 20% 30%,#1a3a8a55,#8a1a2a55,#1a6a3a55,#8a6a1a55,#1a3a8a55),conic-gradient(from 200deg at 80% 70%,#5a1a8a55,#1a5a8a55,#8a1a2a55,#5a1a8a55),#140c1a;border:6px solid #2a2220;border-radius:120px 120px 6px 6px/60px 60px 6px 6px;padding:2rem 1.3rem 1.2rem;box-shadow:inset 0 0 0 2px #8a7a5a,inset 0 0 30px #000a,0 0 24px #ffd88a22}
+.ask-style-stainedglass .ask-label{text-align:center;color:#ffd88a;letter-spacing:.4em;font-size:.8rem;margin-bottom:.5rem;text-shadow:0 0 8px #ffd88a}
+.ask-style-stainedglass .ask-label::before,.ask-style-stainedglass .ask-label::after{content:" ✟ "}
+.ask-style-stainedglass .ask-question{text-align:center;font-size:1.25rem;margin-bottom:1.1rem;text-shadow:0 0 8px #000}
+.ask-style-stainedglass .ask-options{justify-content:center;gap:4px}
+.ask-style-stainedglass .ask-option{background:linear-gradient(160deg,#ffffff33,transparent 50%),var(--g,#1a3a8a);border:3px solid #1a1410;color:#fff;padding:.55rem 1.2rem;text-shadow:0 1px 2px #000;transition:.2s;filter:saturate(.9) brightness(.9)}
+.ask-style-stainedglass .ask-option-1{--g:#8a1a2a}.ask-style-stainedglass .ask-option-2{--g:#1a6a3a}.ask-style-stainedglass .ask-option-3{--g:#8a6a1a}.ask-style-stainedglass .ask-option-4{--g:#5a1a8a}.ask-style-stainedglass .ask-option-5{--g:#1a6a7a}.ask-style-stainedglass .ask-option-6{--g:#8a3a1a}.ask-style-stainedglass .ask-option-7{--g:#3a4a8a}
+.ask-style-stainedglass .ask-option:first-child{border-radius:20px 0 0 4px}.ask-style-stainedglass .ask-option:last-child{border-radius:0 20px 4px 0}.ask-style-stainedglass .ask-option:only-child{border-radius:20px 20px 4px 4px}
+.ask-style-stainedglass .ask-option:not(:disabled):hover{filter:saturate(1.3) brightness(1.35);box-shadow:0 0 18px var(--g,#1a3a8a)}
+.ask-style-stainedglass .ask-option.selected{filter:saturate(1.4) brightness(1.4);box-shadow:0 0 22px #ffd88a88;border-color:#ffd88a}
+.ask-style-stainedglass .ask-option.dimmed{filter:grayscale(.8) brightness(.45)}
+.ask-style-stainedglass .ask-timer-row{margin-top:1.3rem}
+.ask-style-stainedglass .ask-timer{height:12px;background:#0a0608;border:3px solid #1a1410;box-shadow:0 0 0 1px #8a7a5a}
+.ask-style-stainedglass .ask-timer-fill{background:linear-gradient(90deg,#1a3a8a 0 20%,#8a1a2a 0 40%,#1a6a3a 0 60%,#8a6a1a 0 80%,#5a1a8a 0);filter:brightness(1.4)}
+.ask-style-stainedglass .ask-timer-fill::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 2px),#1a1410 calc(20% - 2px) 20%)}
+.ask-style-stainedglass .ask-timer-text{color:#ffd88a}
+.ask-style-stainedglass .ask-status{text-align:center;margin-top:1rem;color:#ffb8a8;font-style:italic}

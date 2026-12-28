@@ -450,6 +450,10 @@ test('blocks static and extension path traversal', async () => {
     assert.equal(noteStyle.status, 200);
     assert.match(noteStyle.body, /\.message-note\.note-style-deep-peeling-corner/);
 
+    const askStyle = await rawGet(server, '/extensions/tool-ask/styles/editorial.css');
+    assert.equal(askStyle.status, 200);
+    assert.match(askStyle.body, /\.ask-style-editorial/);
+
     const extensionCard = await rawGet(server, '/extensions/tarot/cards/00-the-fool.png');
     assert.equal(extensionCard.status, 404);
 
@@ -1732,6 +1736,32 @@ test('serves the bookquotes author, passage, and refresh routes', async () => {
   } finally {
     await server.stop();
     await fs.rm(booksRoot, { recursive: true, force: true });
+  }
+});
+
+test('serves the ask style index route', async () => {
+  const server = await startServer();
+  try {
+    await allowProfileCreation(server);
+    const user = await api(server, '/api/users', { method: 'POST', body: { name: 'AskStyles' } });
+    assert.equal(user.status, 201);
+
+    const index = await api(server, '/api/extensions/tool-ask/styles', { cookie: user.cookie });
+    assert.equal(index.status, 200);
+    const editorial = index.json.styles.find(style => style.id === 'editorial');
+    assert.deepEqual(editorial, {
+      id: 'editorial',
+      classes: ['ask-group-krisa'],
+      sheets: ['styles/ask-group-krisa.css', 'styles/editorial.css']
+    });
+    const defaultStyle = index.json.styles.find(style => style.id === 'default');
+    assert.deepEqual(defaultStyle, {
+      id: 'default',
+      classes: [],
+      sheets: ['styles/default.css']
+    });
+  } finally {
+    await server.stop();
   }
 });
 

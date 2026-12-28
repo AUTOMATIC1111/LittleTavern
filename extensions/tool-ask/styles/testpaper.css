@@ -1,0 +1,166 @@
+/* === testpaper (fable5.2 / 01 / Blue Book) === */
+/* Blue Book · academia
+   Ruled exam sheet. Label and time bar share the header line; answers are
+   lettered bubbles that get pencilled in. Everything sits on a 1.75rem rhythm
+   so text stays on the ruled lines. */
+.ask-style-testpaper .ask-card {
+  max-width: none;
+  --q-paper: #f5efdf;
+  --q-ink: #22304a;
+  --q-rule: rgba(60, 100, 160, 0.18);
+  --q-red: #b4322d;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 1rem;
+  align-items: center;
+  width: 100%;
+  
+  margin: 0.75rem 0 0.25rem;
+  padding: 1.05rem 1.2rem 1.2rem 3.4rem;
+  color: var(--q-ink);
+  font-family: 'Crimson Pro', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  font-size: 1.0625rem;
+  line-height: 1.75rem;
+  background:
+    radial-gradient(circle at 1.15rem 50%, rgba(18, 20, 25, 0.9) 0 0.3rem, rgba(0, 0, 0, 0.18) 0.3rem 0.36rem, transparent 0.38rem) 0 0 / 100% 50%,
+    linear-gradient(90deg, transparent 2.5rem, rgba(180, 50, 45, 0.45) 2.5rem calc(2.5rem + 1px), transparent calc(2.5rem + 1px)),
+    repeating-linear-gradient(180deg, transparent 0 0.75rem, var(--q-rule) 0.75rem calc(0.75rem + 1px), transparent calc(0.75rem + 1px) 1.75rem),
+    var(--q-paper);
+  border-radius: 2px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), 0 14px 26px -14px rgba(0, 0, 0, 0.7);
+}
+.ask-style-testpaper .ask-label {
+  grid-column: 1;
+  grid-row: 1;
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant: small-caps;
+  letter-spacing: 0.1em;
+  color: var(--q-red);
+}
+.ask-style-testpaper .ask-question {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.75rem;
+  text-wrap: pretty;
+}
+.ask-style-testpaper .ask-options {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  counter-reset: q-opt;
+}
+.ask-style-testpaper .ask-option {
+  appearance: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 0 0 0 -0.25rem;
+  padding: 0 0.5rem 0 0.25rem;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--q-ink);
+  line-height: 1.75rem;
+  text-align: left;
+  cursor: pointer;
+  counter-increment: q-opt;
+  transition: background-color 0.15s;
+}
+.ask-style-testpaper .ask-option::before {
+  content: counter(q-opt, upper-alpha);
+  box-sizing: border-box;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  margin-top: 0.225rem;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+}
+.ask-style-testpaper .ask-option:not(:disabled):hover {
+  background: rgba(34, 48, 74, 0.08);
+}
+.ask-style-testpaper .ask-option:not(:disabled):hover::before {
+  background: rgba(34, 48, 74, 0.16);
+}
+.ask-style-testpaper .ask-option:focus-visible {
+  outline: 2px solid var(--q-red);
+  outline-offset: 1px;
+}
+.ask-style-testpaper .ask-option:disabled {
+  cursor: default;
+}
+.ask-style-testpaper .ask-option.selected {
+  font-weight: 600;
+}
+.ask-style-testpaper .ask-option.selected::before {
+  color: transparent;
+  border-color: #3b4252;
+  background: radial-gradient(circle at 40% 35%, #6a7180, #353b49 70%);
+}
+.ask-style-testpaper .ask-option.selected::after {
+  content: "\2713";
+  flex: none;
+  font-family: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.75rem;
+  color: var(--q-red);
+}
+.ask-style-testpaper .ask-option.dimmed {
+  opacity: 0.5;
+}
+.ask-style-testpaper .ask-timer-row {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.ask-style-testpaper .ask-timer-row::before {
+  content: "Time";
+  font-style: italic;
+  font-size: 0.95rem;
+  opacity: 0.7;
+}
+.ask-style-testpaper .ask-timer {
+  flex: 0 1 6.5rem;
+  min-width: 2rem;
+  height: 0.55rem;
+  border: 1px solid var(--q-ink);
+  background: rgba(255, 255, 255, 0.55);
+}
+.ask-style-testpaper .ask-timer-fill {
+  height: 100%;
+  background: repeating-linear-gradient(-55deg, var(--q-ink) 0 1.5px, transparent 1.5px 4px);
+  transform: none;
+  clip-path: inset(0 calc(100% - var(--ask-progress, 1) * 100%) 0 0);
+  transition: clip-path 0.12s linear;
+}
+.ask-style-testpaper .ask-timer-text {
+  min-width: 2.4ch;
+  font-family: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--q-red);
+}
+.ask-style-testpaper .ask-status {
+  grid-column: 1 / -1;
+  grid-row: 4;
+  font-family: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--q-red);
+}

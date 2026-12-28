@@ -1,0 +1,80 @@
+/* === tapedeck (krisa / 08 / analog) === */
+/* @ask-classes ask-group-krisa */
+.ask-style-tapedeck.ask-card,
+.ask-style-tapedeck .ask-card {
+  max-width: none;
+  --ask-surface: repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.028) 0 1px,
+      transparent 1px 3px
+    ),
+    linear-gradient(180deg, #3d4147, #24262a);
+  --ask-ink: #e9e5dd;
+  --ask-muted: #9b968c;
+  --ask-line: rgba(0, 0, 0, 0.55);
+  --ask-accent: #ff7a2f;
+  --ask-accent-ink: #1a1207;
+  --ask-btn: linear-gradient(180deg, #4c5057, #34373c);
+  --ask-btn-hover: linear-gradient(180deg, #585d64, #3c4045);
+  --ask-track: #17191c;
+  --ask-radius: 5px;
+  --ask-timer-h: 10px;
+  --ask-timer-round: 2px;
+  --ask-font: "Space Mono", ui-monospace, monospace;
+  gap: 0.75rem;
+  border-color: #14161a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 22px 40px -26px rgba(0, 0, 0, 1);
+}
+.ask-style-tapedeck .ask-label {
+  align-self: flex-start;
+  padding: 0.22rem 0.55rem;
+  border-radius: 3px;
+  background: #17191c;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9);
+  color: #cfc9bc;
+  font-size: 0.6rem;
+  letter-spacing: 0.24em;
+}
+.ask-style-tapedeck .ask-question {
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  font-size: 1.02rem;
+  color: #f2eee6;
+}
+.ask-style-tapedeck .ask-option {
+  border: 1px solid #14161a;
+  border-radius: 4px;
+  background: var(--ask-btn);
+  box-shadow: 0 2px 0 #191b1e, inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  font-size: 0.86rem;
+  letter-spacing: 0.02em;
+}
+.ask-style-tapedeck .ask-option:hover:not(:disabled) {
+  background: var(--ask-btn-hover);
+  border-color: #14161a;
+}
+.ask-style-tapedeck .ask-option:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+.ask-style-tapedeck .ask-option.selected {
+  background: #2a1c10;
+  color: #ffa96b;
+  border-color: #ff7a2f;
+  box-shadow: inset 0 0 14px rgba(255, 122, 47, 0.45),
+    0 0 0 1px rgba(255, 122, 47, 0.5);
+}
+.ask-style-tapedeck .ask-timer {
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9);
+  background-image: linear-gradient(
+    90deg,
+    transparent 0 74%,
+    rgba(214, 48, 49, 0.3) 74% 100%
+  );
+}
+.ask-style-tapedeck .ask-timer-fill {
+  background: linear-gradient(90deg, #d63031 0 14%, #e8c15a 34%, #7bd88f 72%);
+}
+.ask-style-tapedeck .ask-timer-text {
+  color: #ff9b57;
+}

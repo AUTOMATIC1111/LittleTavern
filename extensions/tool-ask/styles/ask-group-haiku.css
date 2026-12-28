@@ -1,0 +1,77 @@
+/* @ask-base ask-group-haiku */
+/* ask group: haiku */
+.ask-group-haiku .ask-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  width: 100%;
+  min-width: 0;
+  padding: 1rem 1.1rem;
+}
+
+.ask-group-haiku .ask-label {
+  display: inline-block;
+  align-self: flex-start;
+}
+
+.ask-group-haiku .ask-question {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ask-group-haiku .ask-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  counter-reset: ask-opt;
+}
+
+.ask-group-haiku .ask-option {
+  flex: 1 1 9rem;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  counter-increment: ask-opt;
+  cursor: pointer;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.ask-group-haiku .ask-option:disabled {
+  cursor: default;
+}
+
+.ask-group-haiku .ask-timer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.ask-group-haiku .ask-timer {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 0.5rem;
+  container-type: inline-size;
+}
+
+.ask-group-haiku .ask-timer-fill {
+  display: block;
+  height: 100%;
+  transform: none;
+  width: calc(var(--ask-progress, 1) * 100%);
+}
+
+.ask-group-haiku .ask-timer-text {
+  flex: none;
+  min-width: 3.2ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ask-group-haiku .ask-status {
+  font-size: 0.85rem;
+}

@@ -1,0 +1,178 @@
+/* === brutalist (fable5.2 / 18 / The Ministry) === */
+/* The Ministry · dystopian
+   Red band, a thick time bar directly beneath it with knockout digits, then
+   towering caps and numbered full-width rows that invert on hover. */
+.ask-style-brutalist .ask-card {
+  --q-red: #d7141a;
+  --q-white: #f2f0ea;
+  --q-black: #0b0b0b;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 34rem;
+  margin: 0.75rem 0 0.25rem;
+  color: var(--q-white);
+  font-family: 'Oswald', 'Arial Narrow', Impact, sans-serif;
+  font-size: 1rem;
+  line-height: 1.25;
+  background: var(--q-black);
+  border: 3px solid var(--q-white);
+  box-shadow: 0 14px 28px -14px #000;
+}
+.ask-style-brutalist .ask-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0.8rem 0.25rem;
+  background: var(--q-red);
+  color: #fff;
+  font-family: 'Oswald', 'Oswald', Impact, sans-serif;
+  font-size: 1.1rem;
+  line-height: 1.2;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+.ask-style-brutalist .ask-label::after {
+  content: "\25CF  MONITORED";
+  font-family: 'Oswald', 'Arial Narrow', sans-serif;
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  white-space: nowrap;
+}
+.ask-style-brutalist .ask-timer-row {
+  order: 1;
+  position: relative;
+}
+.ask-style-brutalist .ask-timer {
+  height: 1.3rem;
+  background: #2b2b2b;
+}
+.ask-style-brutalist .ask-timer-fill {
+  height: 100%;
+  background: var(--q-white);
+  transform: none;
+  clip-path: inset(0 calc(100% - var(--ask-progress, 1) * 100%) 0 0);
+  transition: clip-path 0.12s linear;
+}
+.ask-style-brutalist .ask-timer-text {
+  position: absolute;
+  top: 0;
+  right: 0.7rem;
+  color: #fff;
+  font-family: 'Oswald', 'Oswald', Impact, sans-serif;
+  font-size: 1.05rem;
+  line-height: 1.4rem;
+  letter-spacing: 0.1em;
+  mix-blend-mode: difference;
+}
+.ask-style-brutalist .ask-question {
+  order: 2;
+  padding: 1rem 0.9rem 0.85rem;
+  font-family: 'Oswald', 'Oswald', Impact, sans-serif;
+  font-size: 2.1rem;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.ask-style-brutalist .ask-options {
+  order: 3;
+  display: flex;
+  flex-direction: column;
+  border-top: 3px solid var(--q-white);
+  counter-reset: q-opt;
+}
+.ask-style-brutalist .ask-option {
+  appearance: none;
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+  padding: 0.55rem 0.9rem;
+  border: 0;
+  border-bottom: 1px solid rgba(242, 240, 234, 0.35);
+  border-radius: 0;
+  background: none;
+  color: var(--q-white);
+  font-size: 1.05rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+  counter-increment: q-opt;
+  transition: background-color 0.08s, color 0.08s;
+}
+.ask-style-brutalist .ask-option:last-child {
+  border-bottom: 0;
+}
+.ask-style-brutalist .ask-option::before {
+  content: counter(q-opt, decimal-leading-zero);
+  flex: none;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--q-red);
+}
+.ask-style-brutalist .ask-option:not(:disabled):hover {
+  background: var(--q-white);
+  color: var(--q-black);
+}
+.ask-style-brutalist .ask-option:focus-visible {
+  outline: 3px solid var(--q-red);
+  outline-offset: -3px;
+}
+.ask-style-brutalist .ask-option:disabled {
+  cursor: default;
+}
+.ask-style-brutalist .ask-option.selected {
+  background: var(--q-red);
+  color: #fff;
+}
+.ask-style-brutalist .ask-option.selected::before {
+  color: #fff;
+}
+.ask-style-brutalist .ask-option.selected::after {
+  content: "RECORDED";
+  flex: none;
+  margin-left: auto;
+  padding-left: 1rem;
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+}
+.ask-style-brutalist .ask-option.dimmed {
+  color: rgba(242, 240, 234, 0.38);
+}
+.ask-style-brutalist .ask-option.dimmed::before {
+  color: rgba(215, 20, 26, 0.5);
+}
+.ask-style-brutalist .ask-status {
+  order: 4;
+  padding: 0.55rem 0.9rem 0.5rem;
+  border-top: 3px solid var(--q-white);
+  background: var(--q-white);
+  color: var(--q-black);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Adjustments and terminal state overrides extracted from shared sections. */
+.ask-style-brutalist .ask-label,
+.ask-style-brutalist .ask-timer-text,
+.ask-style-brutalist .ask-question {
+  text-transform: uppercase;
+}
+
+.ask-style-brutalist .ask-timer-row.is-terminal > .ask-status {
+  left: auto;
+  right: 0;
+  width: max-content;
+  max-width: none;
+  padding: 0.35rem 0.6rem;
+  background: var(--q-white);
+  color: var(--q-black);
+  text-align: left;
+  z-index: 1;
+}

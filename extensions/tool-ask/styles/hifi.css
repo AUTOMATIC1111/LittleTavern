@@ -1,0 +1,172 @@
+/* === hifi (claude-opus-5.5-high.css / 09 / hifi) === */
+.ask-style-hifi .ask-card {
+  max-width: none;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem 1rem;
+  width: 100%;
+  margin: 0.9rem 0;
+  padding: 1.1rem 1.3rem;
+  border: 1px solid #6d7177;
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.08) 0 1px, rgba(0, 0, 0, 0.03) 1px 2px, transparent 2px 4px),
+    linear-gradient(180deg, #e3e5e8, #b4b8be);
+  color: #1e1f22;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.4;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -2px 0 rgba(0, 0, 0, 0.2), 0 8px 18px rgba(0, 0, 0, 0.5);
+}
+/* corner screws */
+.ask-style-hifi .ask-card::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle, #9aa0a6 0 1.5px, #4d5156 2px 3.2px, transparent 3.7px) left top / 9px 9px no-repeat,
+    radial-gradient(circle, #9aa0a6 0 1.5px, #4d5156 2px 3.2px, transparent 3.7px) right top / 9px 9px no-repeat,
+    radial-gradient(circle, #9aa0a6 0 1.5px, #4d5156 2px 3.2px, transparent 3.7px) left bottom / 9px 9px no-repeat,
+    radial-gradient(circle, #9aa0a6 0 1.5px, #4d5156 2px 3.2px, transparent 3.7px) right bottom / 9px 9px no-repeat;
+}
+.ask-style-hifi .ask-label {
+  display: flex;
+  flex-basis: 100%;
+  color: #3c3f44;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.ask-style-hifi .ask-label::after { content: "Stereo · Hi-Fi"; margin-left: auto; }
+/* question on a VFD display window; options sit beside it when there is room */
+.ask-style-hifi .ask-question {
+  flex: 1 1 15rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid #000;
+  border-radius: 4px;
+  background: linear-gradient(170deg, rgba(255, 255, 255, 0.07), transparent 40%), #08161a;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.6);
+  color: #8ff3ff;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.98rem;
+  text-shadow: 0 0 6px rgba(143, 243, 255, 0.6);
+}
+.ask-style-hifi .ask-options {
+  flex: 1 1 13rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 0.6rem 0.5rem;
+}
+.ask-style-hifi .ask-option {
+  position: relative;
+  flex: 1 1 auto;
+  padding: 0.55rem 0.9rem 0.55rem 1.6rem;
+  border: 1px solid #6d7177;
+  border-radius: 3px;
+  background: linear-gradient(#fafafa, #cfd2d6);
+  box-shadow: 0 3px 0 #75797f, 0 5px 6px rgba(0, 0, 0, 0.3), inset 0 1px 0 #fff;
+  color: #2a2c30;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+.ask-style-hifi .ask-option::before {
+  content: "";
+  position: absolute;
+  left: 0.6rem;
+  top: 50%;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-top: -0.225rem;
+  border-radius: 50%;
+  background: #3a1a1a;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6);
+}
+.ask-style-hifi .ask-option:hover:not(:disabled) { background: linear-gradient(#fff, #d9dce0); }
+.ask-style-hifi .ask-option:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #75797f, 0 2px 3px rgba(0, 0, 0, 0.3), inset 0 1px 0 #fff;
+}
+.ask-style-hifi .ask-option:disabled { cursor: default; }
+.ask-style-hifi .ask-option.selected {
+  transform: translateY(3px);
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.25);
+}
+.ask-style-hifi .ask-option.selected::before { background: #39ff6a; box-shadow: 0 0 6px #39ff6a; }
+.ask-style-hifi .ask-option.dimmed { opacity: 0.55; }
+.ask-style-hifi .ask-timer-row {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 0.7rem;
+}
+/* LED bar graph: lit segments over unlit ones */
+.ask-style-hifi .ask-timer {
+  position: relative;
+  flex: 1;
+  height: 16px;
+  border-radius: 3px;
+  background: #0b0c0d;
+  box-shadow: inset 0 1px 3px #000, 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.ask-style-hifi .ask-timer::before,
+.ask-style-hifi .ask-timer-fill {
+  position: absolute;
+  inset: 4px;
+  background: linear-gradient(90deg, #ff4d4d 0 15%, #ffcc33 15% 35%, #3ddc84 35%);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+  mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+}
+.ask-style-hifi .ask-timer::before { content: ""; opacity: 0.14; }
+.ask-style-hifi .ask-timer-fill {
+  transform: none;
+  clip-path: inset(0 calc((1 - var(--ask-progress, 1)) * 100%) 0 0);
+  transition: clip-path 0.1s linear;
+}
+.ask-style-hifi .ask-timer-text {
+  min-width: 3.2rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 3px;
+  background: #08161a;
+  box-shadow: inset 0 1px 4px #000;
+  color: #8ff3ff;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  text-align: center;
+  text-shadow: 0 0 6px rgba(143, 243, 255, 0.6);
+}
+.ask-style-hifi .ask-status {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  color: #3c3f44;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.ask-style-hifi .ask-status::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #ff3b30;
+  box-shadow: 0 0 6px #ff3b30;
+}
+.ask-style-hifi .ask-status-canceled::before { background: #ffb020; box-shadow: 0 0 6px #ffb020; }
+
+/* Field Orders */
+
+/* Adjustments and terminal state overrides extracted from shared sections. */
+.ask-style-hifi .ask-timer-fill {
+  width: auto;
+  height: auto;
+}

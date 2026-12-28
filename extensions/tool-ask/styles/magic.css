@@ -1,0 +1,137 @@
+/* === magic (claude-opus-5.5-high.css / 22 / sigil) === */
+.ask-style-magic .ask-card {
+  max-width: none;
+  position: relative;
+  width: 100%;
+  margin: 0.9rem 0;
+  padding: 1.3rem 1.2rem 1.25rem;
+  border: 1px solid rgba(201, 168, 94, 0.35);
+  border-radius: 6px;
+  background: radial-gradient(circle at 50% 45%, #2a1840, #140d1c 70%);
+  color: #eadff5;
+  font-family: Marcellus, "Trajan Pro", "Palatino Linotype", Georgia, serif;
+  line-height: 1.5;
+  text-align: center;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55), inset 0 0 0 4px #140d1c, inset 0 0 0 5px rgba(201, 168, 94, 0.2);
+  overflow: hidden;
+}
+.ask-style-magic .ask-card::before,
+.ask-style-magic .ask-card::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 22rem;
+  height: 22rem;
+  margin: -11rem 0 0 -11rem;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.ask-style-magic .ask-card::before {
+  background: radial-gradient(circle,
+    transparent 0 47%, rgba(201, 168, 94, 0.2) 47% 47.6%,
+    transparent 48% 55%, rgba(201, 168, 94, 0.15) 55% 55.5%,
+    transparent 56% 69%, rgba(201, 168, 94, 0.24) 69% 69.6%, transparent 70%);
+}
+.ask-style-magic .ask-card::after {
+  background: repeating-conic-gradient(rgba(201, 168, 94, 0.28) 0 1.2deg, transparent 1.2deg 12deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 56%, #000 56.5% 68.5%, transparent 69%);
+  mask: radial-gradient(circle, transparent 0 56%, #000 56.5% 68.5%, transparent 69%);
+  animation: sigil-spin 160s linear infinite;
+}
+@keyframes sigil-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ask-style-magic .ask-card::after { animation: none; } }
+.ask-style-magic .ask-card > * { position: relative; z-index: 1; }
+.ask-style-magic .ask-label {
+  color: #c9a85e;
+  font-size: 0.72rem;
+  letter-spacing: 0.5em;
+  text-transform: uppercase;
+}
+.ask-style-magic .ask-label::before { content: "☽  "; }
+.ask-style-magic .ask-label::after { content: "  ☾"; }
+.ask-style-magic .ask-question {
+  margin-top: 0.5rem;
+  font-size: 1.2rem;
+  letter-spacing: 0.02em;
+}
+.ask-style-magic .ask-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.55rem;
+  margin-top: 1.1rem;
+}
+.ask-style-magic .ask-option {
+  padding: 0.5rem 1.1rem;
+  border: 1px solid rgba(201, 168, 94, 0.45);
+  border-radius: 2px;
+  background: rgba(20, 13, 28, 0.75);
+  color: #e8d6a6;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: box-shadow 0.2s, border-color 0.2s, color 0.2s;
+}
+.ask-style-magic .ask-option::before { content: "✶ "; color: #c9a85e; }
+.ask-style-magic .ask-option:hover:not(:disabled) {
+  border-color: #e4c87a;
+  box-shadow: 0 0 14px rgba(201, 168, 94, 0.35);
+  color: #fff4d1;
+}
+.ask-style-magic .ask-option:disabled { cursor: default; }
+.ask-style-magic .ask-option.selected {
+  border-color: #f2dc9c;
+  background: linear-gradient(#e4c87a, #b48f3e);
+  box-shadow: 0 0 18px rgba(228, 200, 122, 0.45);
+  color: #1a0f24;
+}
+.ask-style-magic .ask-option.selected::before { color: #1a0f24; }
+.ask-style-magic .ask-option.dimmed { opacity: 0.32; }
+.ask-style-magic .ask-timer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  max-width: 22rem;
+  margin: 1.2rem auto 0;
+}
+.ask-style-magic .ask-timer {
+  position: relative;
+  flex: 1;
+  height: 2px;
+  margin: 0 6px;
+  background: rgba(201, 168, 94, 0.18);
+  filter: drop-shadow(0 0 3px rgba(228, 200, 122, 0.6));
+}
+.ask-style-magic .ask-timer::before,
+.ask-style-magic .ask-timer::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border: 1px solid #c9a85e;
+  background: #140d1c;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.ask-style-magic .ask-timer::before { left: -3px; }
+.ask-style-magic .ask-timer::after { left: calc(100% + 3px); }
+.ask-style-magic .ask-timer-fill {
+  position: absolute;
+  inset: 0;
+  transform: none;
+  background: linear-gradient(90deg, #8a6a2a, #e4c87a);
+  clip-path: inset(0 calc((1 - var(--ask-progress, 1)) * 100%) 0 0);
+  transition: clip-path 0.1s linear;
+}
+.ask-style-magic .ask-timer-text { color: #c9a85e; font-size: 0.8rem; letter-spacing: 0.1em; }
+.ask-style-magic .ask-status { margin-top: 1.1rem; color: #b9a3d6; }
+.ask-style-magic .ask-status::before { content: "✶ "; }
+.ask-style-magic .ask-status::after { content: " ✶"; }
+
+/* Noir Case File */
+
+/* Adjustments and terminal state overrides extracted from shared sections. */
+.ask-style-magic .ask-card {
+  text-transform: uppercase;
+}

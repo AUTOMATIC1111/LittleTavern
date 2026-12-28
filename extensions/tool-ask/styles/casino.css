@@ -1,0 +1,108 @@
+/* === casino (claude-opus-5.5-high.css / 28 / casino) === */
+.ask-style-casino .ask-card {
+  max-width: none;
+  width: 100%;
+  margin: 0.9rem 0;
+  padding: 1.1rem 1.2rem 1.25rem;
+  border: 8px solid #3a1c0e;
+  border-radius: 18px;
+  background:
+    repeating-radial-gradient(circle at 30% 30%, rgba(0, 0, 0, 0.04) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 30%, #23804a, #11502a 65%, #0b3a1e);
+  color: #f5efe0;
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.45;
+  text-align: center;
+  box-shadow: 0 0 0 1px #1d0d05, inset 0 0 0 2px #c9a24a, inset 0 0 30px rgba(0, 0, 0, 0.5), 0 10px 24px rgba(0, 0, 0, 0.5);
+}
+.ask-style-casino .ask-label {
+  display: block;
+  color: #e2c272;
+  font-size: 0.75rem;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+}
+.ask-style-casino .ask-label::before { content: "♠  "; }
+.ask-style-casino .ask-label::after { content: "  ♦"; }
+.ask-style-casino .ask-question { margin-top: 0.45rem; font-size: 1.15rem; }
+.ask-style-casino .ask-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.65rem;
+  margin-top: 1.1rem;
+}
+/* playing cards */
+.ask-style-casino .ask-option {
+  position: relative;
+  min-width: 5.5rem;
+  padding: 0.85rem 1.1rem;
+  border: 0;
+  border-radius: 6px;
+  background: #fbf8f1;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  color: #1a1a1a;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.ask-style-casino .ask-option::before,
+.ask-style-casino .ask-option::after {
+  position: absolute;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+.ask-style-casino .ask-option::before { top: 0.3rem; left: 0.4rem; }
+.ask-style-casino .ask-option::after { bottom: 0.3rem; right: 0.4rem; }
+.ask-style-casino .ask-option:is(.ask-option-0, .ask-option-4)::before,
+.ask-style-casino .ask-option:is(.ask-option-0, .ask-option-4)::after { content: "♠"; }
+.ask-style-casino .ask-option:is(.ask-option-1, .ask-option-5)::before,
+.ask-style-casino .ask-option:is(.ask-option-1, .ask-option-5)::after { content: "♥"; color: #c4122f; }
+.ask-style-casino .ask-option:is(.ask-option-2, .ask-option-6)::before,
+.ask-style-casino .ask-option:is(.ask-option-2, .ask-option-6)::after { content: "♣"; }
+.ask-style-casino .ask-option:is(.ask-option-3, .ask-option-7)::before,
+.ask-style-casino .ask-option:is(.ask-option-3, .ask-option-7)::after { content: "♦"; color: #c4122f; }
+.ask-style-casino .ask-option:hover:not(:disabled) { transform: translateY(-4px); box-shadow: 0 8px 12px rgba(0, 0, 0, 0.4); }
+.ask-style-casino .ask-option:disabled { cursor: default; }
+.ask-style-casino .ask-option.selected {
+  transform: translateY(-4px);
+  box-shadow: 0 0 0 3px #e2c272, 0 8px 14px rgba(0, 0, 0, 0.45);
+}
+/* folded hands show the card back */
+.ask-style-casino .ask-option.dimmed {
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.13) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.13) 0 2px, transparent 2px 8px),
+    #8e1a24;
+  box-shadow: inset 0 0 0 3px #fbf8f1, 0 2px 4px rgba(0, 0, 0, 0.4);
+  color: rgba(255, 255, 255, 0.7);
+}
+.ask-style-casino .ask-option.dimmed::before,
+.ask-style-casino .ask-option.dimmed::after { color: rgba(255, 255, 255, 0.45); }
+.ask-style-casino .ask-timer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 1.2rem;
+}
+.ask-style-casino .ask-timer {
+  position: relative;
+  flex: 1;
+  height: 10px;
+  border: 1px solid rgba(226, 194, 114, 0.45);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+}
+.ask-style-casino .ask-timer-fill {
+  position: absolute;
+  inset: 0;
+  transform: none;
+  background: repeating-linear-gradient(90deg, #e2c272 0 10px, #fff1c2 10px 12px, #e2c272 12px 22px, #a8822f 22px 24px);
+  clip-path: inset(0 calc((1 - var(--ask-progress, 1)) * 100%) 0 0 round 999px);
+  transition: clip-path 0.1s linear;
+}
+.ask-style-casino .ask-timer-text { color: #e2c272; font-size: 0.85rem; }
+.ask-style-casino .ask-status { margin-top: 1.1rem; color: #e2c272; font-style: italic; }
+.ask-style-casino .ask-status::before { content: "♣ "; font-style: normal; }
+
+/* Tarot Spread */

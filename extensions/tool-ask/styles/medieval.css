@@ -1,0 +1,166 @@
+/* === medieval (fable5.2 / 19 / Book of Hours) === */
+/* Book of Hours · medieval, religion
+   Parchment leaf in a red-and-gold rule. The first letter of the question is
+   an illuminated drop cap; answers are heraldic ribbons; the timer is a
+   gilded rod between two jewels. */
+.ask-style-medieval .ask-card {
+  max-width: none;
+  --q-parch: #efe1bb;
+  --q-ink: #2b1d0f;
+  --q-red: #8f1d1d;
+  --q-gold: #b8872b;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  
+  margin: 0.75rem 0 0.25rem;
+  padding: 1.35rem 1.5rem 1.35rem;
+  color: var(--q-ink);
+  font-family: 'Crimson Pro', 'Crimson Pro', Garamond, Georgia, serif;
+  font-size: 1.1rem;
+  line-height: 1.4;
+  background: radial-gradient(120% 120% at 50% 40%, transparent 55%, rgba(120, 80, 30, 0.3) 100%), var(--q-parch);
+  border: 1px solid #8a6a2f;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 4px var(--q-parch),
+    inset 0 0 0 5px var(--q-red),
+    inset 0 0 0 7px var(--q-parch),
+    inset 0 0 0 8px var(--q-gold),
+    0 12px 26px -12px rgba(0, 0, 0, 0.8);
+}
+.ask-style-medieval .ask-label {
+  align-self: center;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--q-red);
+}
+.ask-style-medieval .ask-label::before {
+  content: "\2720\00a0\00a0";
+}
+.ask-style-medieval .ask-label::after {
+  content: "\00a0\00a0\2720";
+}
+.ask-style-medieval .ask-question {
+  display: flow-root;
+  margin-top: 0.5rem;
+  font-size: 1.32rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.ask-style-medieval .ask-question::first-letter {
+  float: left;
+  margin: 0.06em 0.14em 0 0;
+  padding: 0.1em 0.14em 0.02em;
+  border: 2px solid var(--q-gold);
+  background: linear-gradient(135deg, var(--q-red), #5e0f14);
+  color: #f8e7b0;
+  font-family: 'UnifrakturCook', 'Old English Text MT', 'Crimson Pro', serif;
+  font-size: 2.7em;
+  font-weight: 700;
+  line-height: 0.85;
+}
+.ask-style-medieval .ask-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.25rem;
+  margin-top: 0.9rem;
+}
+.ask-style-medieval .ask-option {
+  --q-c: var(--q-red);
+  appearance: none;
+  padding: 0.32rem 1.6rem 0.34rem 0.95rem;
+  border: 0;
+  background-color: var(--q-c);
+  background-image: linear-gradient(180deg, #d9b25a 0 2px, transparent 2px calc(100% - 2px), #d9b25a calc(100% - 2px));
+  color: #f8ecc8;
+  font-size: 1.05rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-align: left;
+  cursor: pointer;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.7rem) 50%, 100% 100%, 0 100%);
+  transition: filter 0.15s, background-color 0.15s, color 0.15s;
+}
+.ask-style-medieval .ask-option:nth-child(3n + 2) { --q-c: #1f3a6e; }
+.ask-style-medieval .ask-option:nth-child(3n + 3) { --q-c: #2f5a35; }
+.ask-style-medieval .ask-option:not(:disabled):hover {
+  filter: brightness(1.25);
+}
+.ask-style-medieval .ask-option:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px #fff;
+}
+.ask-style-medieval .ask-option:disabled {
+  cursor: default;
+}
+.ask-style-medieval .ask-option.selected {
+  background-color: #e0b64f;
+  background-image: linear-gradient(180deg, var(--q-red) 0 2px, transparent 2px calc(100% - 2px), var(--q-red) calc(100% - 2px));
+  color: #3a1608;
+  font-weight: 600;
+}
+.ask-style-medieval .ask-option.selected::before {
+  content: "\2720\00a0";
+  color: var(--q-red);
+}
+.ask-style-medieval .ask-option.dimmed {
+  background-color: #b9a57a;
+  background-image: none;
+  color: #6f5f3f;
+}
+.ask-style-medieval .ask-timer-row {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  margin-top: 1.15rem;
+  padding-left: 0.5rem;
+}
+.ask-style-medieval .ask-timer {
+  position: relative;
+  flex: 1;
+  height: 0.5rem;
+  border-radius: 1px;
+  background: #5b4423;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.ask-style-medieval .ask-timer::before, .ask-style-medieval .ask-timer::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-top: -0.4rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff9a9a, #a01818 55%, #5a0c0c);
+  box-shadow: 0 0 0 1.5px var(--q-gold);
+}
+.ask-style-medieval .ask-timer::before {
+  left: -0.5rem;
+}
+.ask-style-medieval .ask-timer::after {
+  right: -0.5rem;
+}
+.ask-style-medieval .ask-timer-fill {
+  height: 100%;
+  background: linear-gradient(180deg, #f6dd8a 0%, #d9a93a 45%, #a9781f 100%);
+  transform: none;
+  clip-path: inset(0 calc(100% - var(--ask-progress, 1) * 100%) 0 0);
+  transition: clip-path 0.12s linear;
+}
+.ask-style-medieval .ask-timer-text {
+  min-width: 2.6ch;
+  font-weight: 600;
+  font-variant: small-caps;
+  text-align: right;
+  color: var(--q-red);
+}
+.ask-style-medieval .ask-status {
+  margin-top: 0.9rem;
+  text-align: center;
+  font-style: italic;
+  color: var(--q-red);
+}

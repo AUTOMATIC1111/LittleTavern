@@ -1,0 +1,86 @@
+/* === steampunk (claude-haiku-5.5-high / steampunk) === */
+/* @ask-classes ask-group-haiku */
+.ask-style-steampunk .ask-card {
+  gap: 0.9rem;
+  padding: 1.25rem 1.3rem 1.1rem;
+  color: #f5e6c8;
+  font-family: 'Courier Prime', monospace;
+  border: 3px solid #a06a2c;
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 6px),
+    linear-gradient(135deg, #3b2a1a, #1f160d 50%, #3a2716);
+  box-shadow: inset 0 0 0 2px #1a120a, inset 0 0 0 3px #c8914a, 0 10px 24px rgba(0, 0, 0, 0.5);
+}
+.ask-style-steampunk .ask-card::before,
+.ask-style-steampunk .ask-card::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  height: 8px;
+  background: radial-gradient(circle, #f2d18e 0 2px, #5a3814 3px, transparent 4px) 50% 50% / 16px 8px repeat-x;
+}
+.ask-style-steampunk .ask-card::before { top: 5px; }
+.ask-style-steampunk .ask-card::after { bottom: 5px; }
+.ask-style-steampunk .ask-label {
+  align-self: flex-start;
+  padding: 0.2rem 0.6rem 0.2rem 0.45rem;
+  font: 600 0.72rem 'Oswald', sans-serif;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #1f160d;
+  background: linear-gradient(180deg, #f0cd8a, #b9803a);
+  border: 1px solid #5a3814;
+  border-radius: 3px;
+}
+.ask-style-steampunk .ask-label::before { content: '⚙ '; }
+.ask-style-steampunk .ask-question {
+  font: 700 1.2rem/1.45 'Courier Prime', monospace;
+  color: #f5e6c8;
+  text-shadow: 0 1px 0 #000;
+}
+.ask-style-steampunk .ask-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+}
+.ask-style-steampunk .ask-option {
+  justify-content: flex-start;
+  min-height: 2.7rem;
+  padding: 0.55rem 0.9rem;
+  font: 400 0.98rem 'Courier Prime', monospace;
+  color: #f5e6c8;
+  background: linear-gradient(180deg, #5a3a1c, #2e1d0e);
+  border: 2px solid #9a6a33;
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 220, 160, 0.2), 0 3px 0 #120b05;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.ask-style-steampunk .ask-option::before { content: '◍'; color: #e0a95b; }
+.ask-style-steampunk .ask-option:hover:not(:disabled) {
+  background: linear-gradient(180deg, #6e4724, #3a2512);
+  border-color: #e0a95b;
+}
+.ask-style-steampunk .ask-option.selected {
+  background: linear-gradient(180deg, #e0a95b, #9a6a33);
+  border-color: #ffe2a8;
+  color: #1f160d;
+  font-weight: 700;
+  box-shadow: 0 0 14px rgba(224, 169, 91, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.ask-style-steampunk .ask-option.selected::before { color: #1f160d; }
+.ask-style-steampunk .ask-option.dimmed { opacity: 0.35; filter: grayscale(0.5) brightness(0.7); }
+.ask-style-steampunk .ask-timer {
+  height: 0.7rem;
+  background: linear-gradient(180deg, #120b05, #2e1d0e 50%, #120b05);
+  border: 2px solid #9a6a33;
+  border-radius: 999px;
+}
+.ask-style-steampunk .ask-timer-fill {
+  border-radius: 999px;
+  background: repeating-linear-gradient(90deg, #f0cd8a 0 6px, #c08a3e 6px 12px);
+  background-size: 100cqw 100%;
+  box-shadow: 0 0 10px rgba(240, 205, 138, 0.55);
+}
+.ask-style-steampunk .ask-timer-text { font: 700 0.95rem 'Oswald', sans-serif; letter-spacing: 0.1em; color: #f0cd8a; }
+.ask-style-steampunk .ask-status { font-size: 0.9rem; color: #e0a95b; }

@@ -1,8 +1,34 @@
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { answerQuestion, normalizeAsk, resolveStyle, setup } from '../client.js';
+import { buildStyleIndex } from '../server.js';
 
-function registerTool() {
+const STYLE_INDEX = await buildStyleIndex();
+const STYLE_IDS = STYLE_INDEX.styles.map(style => style.id);
+const originalFetch = globalThis.fetch;
+
+globalThis.fetch = async url => {
+  if (String(url) !== '/api/extensions/tool-ask/styles') {
+    throw new Error(`Unexpected fetch ${url}`);
+  }
+  return {
+    ok: true,
+    status: 200,
+    async json() {
+      return STYLE_INDEX;
+    }
+  };
+};
+
+after(() => {
+  globalThis.fetch = originalFetch;
+});
+
+function settle() {
+  return new Promise(resolve => setTimeout(resolve, 0));
+}
+
+async function registerTool() {
   let tool = null;
   const dispose = setup({
     tools: {
@@ -12,11 +38,12 @@ function registerTool() {
       }
     }
   });
+  await settle();
   return { tool, dispose };
 }
 
-test('registers a waiting ask tool', () => {
-  const { tool, dispose } = registerTool();
+test('registers a waiting ask tool', async () => {
+  const { tool, dispose } = await registerTool();
   try {
     assert.equal(tool.name, 'ask');
     assert.notEqual(tool.inline, true);
@@ -54,7 +81,7 @@ test('normalizes the question, options, and timeout', () => {
 });
 
 test('resolves with the clicked option', async () => {
-  const { tool, dispose } = registerTool();
+  const { tool, dispose } = await registerTool();
   try {
     const promise = tool.execute(
       { question: 'Open the door?', options: ['Yes', 'No'], timeout: 10 },
@@ -82,7 +109,7 @@ test('resolves with the clicked option', async () => {
 });
 
 test('reports a timeout to the model', async () => {
-  const { tool, dispose } = registerTool();
+  const { tool, dispose } = await registerTool();
   try {
     const result = await tool.execute(
       { question: 'Are you there?', options: ['Yes'], timeout: 0.05 },
@@ -100,7 +127,7 @@ test('reports a timeout to the model', async () => {
 });
 
 test('resolves as canceled when generation is aborted', async () => {
-  const { tool, dispose } = registerTool();
+  const { tool, dispose } = await registerTool();
   try {
     const controller = new AbortController();
     const promise = tool.execute(
@@ -121,23 +148,23 @@ test('resolves as canceled when generation is aborted', async () => {
 });
 
 test('resolves style names and tolerates typos', () => {
-  assert.equal(resolveStyle('testpaper'), 'testpaper');
-  assert.equal(resolveStyle('Testpapre'), 'testpaper');
-  assert.equal(resolveStyle('flight deck'), 'flightdeck');
-  assert.equal(resolveStyle('neon-80s'), 'neon80s');
-  assert.equal(resolveStyle('win-95'), 'win95');
-  assert.equal(resolveStyle('winemen'), 'winemenu');
-  assert.equal(resolveStyle('from'), 'form');
-  assert.equal(resolveStyle('mass effect'), 'masseffect');
-  assert.equal(resolveStyle('folk horror'), 'folkhorror');
-  assert.equal(resolveStyle('atomic 50s'), 'atomic50s');
-  assert.equal(resolveStyle('VN'), 'vn');
-  assert.equal(resolveStyle('nonsense'), null);
-  assert.equal(resolveStyle(''), null);
+  assert.equal(resolveStyle('testpaper', STYLE_IDS), 'testpaper');
+  assert.equal(resolveStyle('Testpapre', STYLE_IDS), 'testpaper');
+  assert.equal(resolveStyle('flight deck', STYLE_IDS), 'flightdeck');
+  assert.equal(resolveStyle('neon-80s', STYLE_IDS), 'neon80s');
+  assert.equal(resolveStyle('win-95', STYLE_IDS), 'win95');
+  assert.equal(resolveStyle('winemen', STYLE_IDS), 'winemenu');
+  assert.equal(resolveStyle('from', STYLE_IDS), 'form');
+  assert.equal(resolveStyle('mass effect', STYLE_IDS), 'masseffect');
+  assert.equal(resolveStyle('folk horror', STYLE_IDS), 'folkhorror');
+  assert.equal(resolveStyle('atomic 50s', STYLE_IDS), 'atomic50s');
+  assert.equal(resolveStyle('VN', STYLE_IDS), 'vn');
+  assert.equal(resolveStyle('nonsense', STYLE_IDS), null);
+  assert.equal(resolveStyle('', STYLE_IDS), null);
 });
 
 test('records the requested style on the tool result', async () => {
-  const { tool, dispose } = registerTool();
+  const { tool, dispose } = await registerTool();
   try {
     const promise = tool.execute(
       { style: 'testpapre', question: 'Open the door?', options: ['Yes', 'No'], timeout: 10 },
@@ -153,7 +180,7 @@ test('records the requested style on the tool result', async () => {
 });
 
 test('falls back to the default style for unknown names', async () => {
-  const { tool, dispose } = registerTool();
+  const { tool, dispose } = await registerTool();
   try {
     const promise = tool.execute(
       { style: 'nonsense', question: 'Open the door?', options: ['Yes', 'No'], timeout: 10 },

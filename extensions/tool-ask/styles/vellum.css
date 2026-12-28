@@ -1,0 +1,56 @@
+/* === vellum (kirsa2 / 07 / illuminated) === */
+/* @ask-classes ask-group-kirsa2 */
+.ask-style-vellum .ask-card {
+  max-width: 56ch;
+  padding: 1.3rem 1.4rem 1.25rem;
+  color: #3a2c17;
+  font-family: "Crimson Pro", Georgia, serif;
+  background:
+    radial-gradient(80% 60% at 20% 0%, #fff8e4 0%, transparent 60%),
+    radial-gradient(60% 70% at 100% 100%, #ecd9ac 0%, transparent 60%),
+    linear-gradient(150deg, #f6ecd2, #eadfc0);
+  border: 2px solid #b8912f;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #6b4f1d33, 0 22px 48px -28px #2a1c05;
+}
+.ask-style-vellum .ask-card::before {
+  content: ""; position: absolute; inset: 5px; z-index: -1; pointer-events: none;
+  border: 1px solid #b8912f66;
+  background:
+    radial-gradient(circle at 0 0, #b8912f22 0 6px, transparent 7px),
+    radial-gradient(circle at 100% 0, #b8912f22 0 6px, transparent 7px),
+    radial-gradient(circle at 0 100%, #b8912f22 0 6px, transparent 7px),
+    radial-gradient(circle at 100% 100%, #b8912f22 0 6px, transparent 7px);
+}
+.ask-style-vellum .ask-label {
+  font-family: "IM Fell English", serif; font-size: 0.72rem; letter-spacing: 0.16em; color: #8a1c1c;
+}
+.ask-style-vellum .ask-question { font-size: 1.22rem; line-height: 1.4; color: #2d2110; margin-top: 0.5rem; }
+.ask-style-vellum .ask-question::first-letter {
+  font-family: "UnifrakturCook", "IM Fell English", serif; font-size: 2.6rem; line-height: 0.85;
+  float: left; padding: 0.06em 0.14em 0 0; color: #8a1c1c;
+  text-shadow: 1px 1px 0 #b8912f66;
+}
+.ask-style-vellum .ask-options { gap: 0.35rem; clear: both; }
+.ask-style-vellum .ask-option {
+  flex: 1 1 14rem; padding: 0.42rem 0.8rem; font-size: 0.98rem; color: #3a2c17;
+  background: #fffaee88; border: 1px solid #b8912f55; border-radius: 1px;
+}
+.ask-style-vellum .ask-option:hover:not(:disabled) {
+  background: #fff6dc; border-color: #b8912f; box-shadow: 0 0 0 1px #b8912f44;
+}
+.ask-style-vellum .ask-option.selected {
+  background: linear-gradient(180deg, #f6e3ad, #e6cb84); border-color: #8a6a1f; color: #2d2110; font-weight: 600;
+}
+.ask-style-vellum .ask-option.dimmed { opacity: 0.42; }
+.ask-style-vellum .ask-timer { height: 7px; border-radius: 1px; background: #d8c69c; box-shadow: inset 0 0 0 1px #a8863366; }
+.ask-style-vellum .ask-timer-fill { background: linear-gradient(90deg, #8a1c1c, #b8912f 45%, #f0dc9a 75%, #b8912f); }
+.ask-style-vellum .ask-timer-text { color: #7a6234; opacity: 1; font-size: 0.7rem; }
+.ask-style-vellum .ask-status { color: #8a1c1c; font-family: "IM Fell English", serif; font-size: 0.82rem; }
+
+/* Adjustments and terminal state overrides extracted from shared sections. */
+.ask-style-vellum .ask-label,
+.ask-style-vellum .ask-question::first-letter,
+.ask-style-vellum .ask-status {
+  text-transform: uppercase;
+}

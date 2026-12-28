@@ -1,0 +1,21 @@
+/* === advguild (claude-opus-5.5-low / 6 / quest) === */
+/* @ask-classes ask-group-opus */
+.ask-style-advguild .ask-card{font-family:'Crimson Pro',serif;font-size:1.05rem;color:#ecdcb8;background:linear-gradient(180deg,#3a2a1a,#2a1d12);border:2px solid #b8893c;border-radius:4px;padding:1.2rem 1.3rem 1.1rem;box-shadow:inset 0 0 0 4px #2a1d12,inset 0 0 0 5px #b8893c66,0 4px 16px #000a}
+.ask-style-advguild .ask-label{font-family:'Marcellus',serif;color:#f0c46a;font-size:.8rem;letter-spacing:.3em;text-transform:uppercase;display:flex;align-items:center;gap:.6rem;margin-bottom:.4rem}
+.ask-style-advguild .ask-label::before{content:"!";display:grid;place-items:center;width:1.4rem;height:1.4rem;background:#f0c46a;color:#2a1d12;border-radius:50%;font-weight:700;letter-spacing:0}
+.ask-style-advguild .ask-label::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#b8893c,transparent)}
+.ask-style-advguild .ask-question{font-size:1.3rem;font-weight:600;color:#fff2d6;margin-bottom:.9rem}
+.ask-style-advguild .ask-options{flex-direction:column;gap:.35rem}
+.ask-style-advguild .ask-option{text-align:left;background:#00000033;border:1px solid #b8893c44;border-left:3px solid #b8893c;padding:.45rem .8rem;color:#ecdcb8;transition:.15s}
+.ask-style-advguild .ask-option::before{content:"◇ ";color:#f0c46a}
+.ask-style-advguild .ask-option:not(:disabled):hover{background:#b8893c22;border-color:#f0c46a;padding-left:1.1rem}
+.ask-style-advguild .ask-option.selected{background:#b8893c33;border-color:#f0c46a;color:#fff}
+.ask-style-advguild .ask-option.selected::before{content:"◆ "}
+.ask-style-advguild .ask-option.dimmed{opacity:.4}
+.ask-style-advguild .ask-timer-row{margin-top:1rem}
+.ask-style-advguild .ask-timer{height:10px;background:#1a120a;border:1px solid #b8893c;border-radius:5px}
+.ask-style-advguild .ask-timer-fill{background:linear-gradient(180deg,#ffe08a,#c8902a 60%,#8a5a12)}
+.ask-style-advguild .ask-timer-text{font-family:'Marcellus',serif;color:#f0c46a}
+.ask-style-advguild .ask-status{margin-top:.9rem;font-style:italic;color:#e0866a;border-top:1px solid #b8893c44;padding-top:.6rem}
+.ask-style-advguild .ask-status::before{content:"Quest failed — "}
+.ask-style-advguild .ask-status-canceled::before{content:"Quest abandoned — "}

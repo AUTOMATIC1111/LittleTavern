@@ -1,0 +1,156 @@
+/* === wasteland (fable5.2 / 16 / Wasteland) === */
+/* Wasteland · postapoc, survival
+   Rusted, riveted plate. The rad-green gauge sits at the top under the
+   stencilled label, the question is scrawled in marker, answers are bolted
+   scrap plates. */
+.ask-style-wasteland .ask-card {
+  max-width: none;
+  --q-bone: #e9e0cf;
+  --q-rad: #c6e02a;
+  --q-yellow: #e7b416;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  
+  margin: 0.75rem 0 0.25rem;
+  padding: 1rem 1.35rem 1.25rem;
+  color: var(--q-bone);
+  font-family: 'Oswald', 'Arial Narrow', Impact, sans-serif;
+  font-size: 1rem;
+  line-height: 1.3;
+  background:
+    radial-gradient(circle at 10px 10px, #b9b0a2 0 1.5px, #5d554c 2px 3.5px, #1b1714 4px 4.6px, transparent 5px),
+    radial-gradient(circle at calc(100% - 10px) 10px, #b9b0a2 0 1.5px, #5d554c 2px 3.5px, #1b1714 4px 4.6px, transparent 5px),
+    radial-gradient(circle at 10px calc(100% - 10px), #b9b0a2 0 1.5px, #5d554c 2px 3.5px, #1b1714 4px 4.6px, transparent 5px),
+    radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), #b9b0a2 0 1.5px, #5d554c 2px 3.5px, #1b1714 4px 4.6px, transparent 5px),
+    radial-gradient(60% 50% at 85% 15%, rgba(160, 80, 30, 0.55), transparent 70%),
+    radial-gradient(45% 60% at 8% 90%, rgba(130, 60, 25, 0.6), transparent 70%),
+    radial-gradient(30% 30% at 55% 60%, rgba(110, 55, 25, 0.3), transparent 70%),
+    repeating-linear-gradient(97deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 5px),
+    linear-gradient(180deg, #454039, #2e2a26);
+  border: 2px solid #171310;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -2px 0 rgba(0, 0, 0, 0.4), 0 14px 26px -14px #000;
+}
+.ask-style-wasteland .ask-label {
+  font-family: 'Oswald', 'Stencil', Impact, sans-serif;
+  font-size: 0.95rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--q-yellow);
+  opacity: 0.92;
+}
+.ask-style-wasteland .ask-timer-row {
+  order: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.45rem;
+}
+.ask-style-wasteland .ask-timer {
+  flex: 1;
+  height: 0.8rem;
+  padding: 2px;
+  border: 1px solid #000;
+  border-radius: 2px;
+  background: #12100d;
+  box-shadow: inset 0 2px 4px #000, 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.ask-style-wasteland .ask-timer-fill {
+  height: 100%;
+  background:
+    linear-gradient(100deg, transparent 0 22%, rgba(255, 255, 255, 0.4) 22% 22.6%, transparent 22.6% 61%, rgba(0, 0, 0, 0.35) 61% 62%, transparent 62% 83%, rgba(255, 255, 255, 0.3) 83% 83.4%, transparent 83.4%),
+    linear-gradient(180deg, #dff25a, #a9c41c);
+  box-shadow: 0 0 8px rgba(198, 224, 42, 0.45);
+  transform: none;
+  clip-path: inset(-10px calc(100% - var(--ask-progress, 1) * 100%) -10px -10px);
+  transition: clip-path 0.12s linear;
+}
+.ask-style-wasteland .ask-timer-text {
+  min-width: 2.6ch;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: right;
+  color: var(--q-rad);
+}
+.ask-style-wasteland .ask-question {
+  order: 2;
+  margin-top: 0.75rem;
+  font-family: 'Caveat', 'Marker Felt', 'Comic Sans MS', cursive;
+  font-size: 1.35rem;
+  line-height: 1.25;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+.ask-style-wasteland .ask-options {
+  order: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.5rem;
+  margin-top: 0.9rem;
+}
+.ask-style-wasteland .ask-option {
+  --q-plate: linear-gradient(180deg, #5a524a, #443d36);
+  appearance: none;
+  flex: 1 1 8rem;
+  padding: 0.5rem 1.5rem;
+  border: 1px solid #14110e;
+  border-radius: 2px;
+  background:
+    radial-gradient(circle at 0.65rem 50%, #a39a8c 0 2px, #1b1714 2.5px 3.5px, transparent 4px),
+    radial-gradient(circle at calc(100% - 0.65rem) 50%, #a39a8c 0 2px, #1b1714 2.5px 3.5px, transparent 4px),
+    var(--q-plate);
+  color: var(--q-bone);
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 2px 0 #14110e;
+  transition: filter 0.15s, transform 0.08s, box-shadow 0.08s;
+}
+.ask-style-wasteland .ask-option:nth-child(even) {
+  --q-plate: linear-gradient(180deg, #644c3b, #4a372b);
+}
+.ask-style-wasteland .ask-option:not(:disabled):hover {
+  filter: brightness(1.2);
+}
+.ask-style-wasteland .ask-option:not(:disabled):active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 0 0 #14110e;
+}
+.ask-style-wasteland .ask-option:focus-visible {
+  outline: 2px solid var(--q-rad);
+  outline-offset: 2px;
+}
+.ask-style-wasteland .ask-option:disabled {
+  cursor: default;
+}
+.ask-style-wasteland .ask-option.selected {
+  --q-plate: repeating-linear-gradient(-45deg, #e7b416 0 10px, #d9a70f 10px 20px);
+  color: #1a1408;
+}
+.ask-style-wasteland .ask-option.dimmed {
+  --q-plate: linear-gradient(180deg, #3a2f28, #2c2520);
+  color: #8b8173;
+}
+.ask-style-wasteland .ask-status {
+  order: 4;
+  margin-top: 0.85rem;
+  font-family: 'Caveat', 'Marker Felt', 'Comic Sans MS', cursive;
+  font-size: 1rem;
+  color: var(--q-yellow);
+}
+
+/* Adjustments and terminal state overrides extracted from shared sections. */
+.ask-style-wasteland .ask-label {
+  font-weight: 700;
+}
+
+.ask-style-wasteland .ask-question {
+  font-size: 1.55rem;
+}
+
+.ask-style-wasteland .ask-option {
+  font-size: 1.08rem;
+}

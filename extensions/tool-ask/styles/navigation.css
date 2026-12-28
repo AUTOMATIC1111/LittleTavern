@@ -1,0 +1,43 @@
+/* === navigation (kirsa2 / 15 / telemetry) === */
+/* @ask-classes ask-group-kirsa2 */
+.ask-style-navigation .ask-card {
+  max-width: none;
+  
+  padding: 1.1rem 1.2rem 1.05rem;
+  color: #dbe9ff;
+  font-family: "Space Mono", ui-monospace, monospace;
+  background: linear-gradient(180deg, #071227 0%, #050b18 100%);
+  border: 1px solid #1e3a63;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px #0b1a33, 0 26px 52px -32px #000;
+}
+.ask-style-navigation .ask-card::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 6px; pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, #7fb2ff0d 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(0deg, #7fb2ff0d 0 1px, transparent 1px 28px);
+}
+.ask-style-navigation .ask-label {
+  font-size: 0.6rem; letter-spacing: 0.2em; color: #6ea8ff;
+  border: 1px solid #1e3a63; background: #0b1a33; padding: 0.15rem 0.5rem; border-radius: 3px;
+}
+.ask-style-navigation .ask-question { font-size: 0.94rem; color: #f2f7ff; margin-top: 0.6rem; line-height: 1.6; }
+.ask-style-navigation .ask-options { gap: 0.3rem; }
+.ask-style-navigation .ask-option {
+  flex: 1 1 13rem; padding: 0.45rem 0.65rem; font-size: 0.78rem; color: #b7d2f7;
+  background: #0b1a33aa; border: 1px solid #1e3a63; border-radius: 3px;
+}
+.ask-style-navigation .ask-option::before { content: "◇ "; color: #6ea8ff; }
+.ask-style-navigation .ask-option:hover:not(:disabled) { background: #143257; border-color: #6ea8ff; color: #fff; }
+.ask-style-navigation .ask-option:hover:not(:disabled)::before { content: "◆ "; }
+.ask-style-navigation .ask-option.selected { background: #6ea8ff; border-color: #cfe2ff; color: #04101f; font-weight: 700; }
+.ask-style-navigation .ask-option.selected::before { content: "◆ "; color: #04101f; }
+.ask-style-navigation .ask-option.dimmed { opacity: 0.32; }
+.ask-style-navigation .ask-timer { height: 10px; border-radius: 2px; background: #0a1526; box-shadow: inset 0 0 0 1px #1e3a63; }
+.ask-style-navigation .ask-timer::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 9px, #6ea8ff33 9px 10px);
+}
+.ask-style-navigation .ask-timer-fill { background: linear-gradient(90deg, #2f6fd0, #6ea8ff 70%, #dbe9ff); }
+.ask-style-navigation .ask-timer-text { color: #6ea8ff; opacity: 1; font-size: 0.7rem; }
+.ask-style-navigation .ask-status { color: #ffb347; font-size: 0.74rem; }

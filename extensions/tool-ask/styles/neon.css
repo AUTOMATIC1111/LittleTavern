@@ -1,0 +1,146 @@
+/* === neon (fable5.2 / 14 / Neon Glitch) === */
+/* Neon Glitch · cyberpunk
+   Black slab with a yellow spine and a clipped corner. The TTL bar sits right
+   under the question; keys are slanted and flip to solid colour. */
+.ask-style-neon .ask-card {
+  max-width: none;
+  --q-yellow: #fcee0a;
+  --q-cyan: #00f0ff;
+  --q-pink: #ff2a6d;
+  --q-bg: #0b0b12;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  
+  margin: 0.75rem 0 0.25rem;
+  padding: 0 1.1rem 1.15rem 1.2rem;
+  color: #eef2f7;
+  font-family: 'Chakra Petch', 'Segoe UI', system-ui, sans-serif;
+  font-size: 1.05rem;
+  line-height: 1.3;
+  background:
+    repeating-linear-gradient(135deg, rgba(0, 240, 255, 0.04) 0 2px, transparent 2px 9px),
+    linear-gradient(135deg, #14141f, var(--q-bg));
+  border-left: 3px solid var(--q-yellow);
+  box-shadow: inset 0 1px 0 rgba(0, 240, 255, 0.3), inset -1px 0 0 rgba(0, 240, 255, 0.3), inset 0 -1px 0 rgba(0, 240, 255, 0.3);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1.1rem), calc(100% - 1.1rem) 100%, 0 100%);
+}
+.ask-style-neon .ask-card::after {
+  content: "SYS//PROMPT";
+  position: absolute;
+  top: 0.35rem;
+  right: 0.8rem;
+  font-family: 'Share Tech Mono', ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  color: var(--q-cyan);
+  opacity: 0.6;
+}
+.ask-style-neon .ask-label {
+  margin: 0 0 0.8rem -1.2rem;
+  padding: 0.15rem 1.5rem 0.1rem 1rem;
+  background: var(--q-yellow);
+  color: var(--q-bg);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.7rem) 100%, 0 100%);
+}
+.ask-style-neon .ask-question {
+  font-size: 1.55rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  text-shadow: 1px 0 0 rgba(0, 240, 255, 0.45), -1px 0 0 rgba(255, 42, 109, 0.45);
+}
+.ask-style-neon .ask-timer-row {
+  order: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.7rem;
+}
+.ask-style-neon .ask-timer {
+  flex: 1;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.09);
+}
+.ask-style-neon .ask-timer-fill {
+  height: 100%;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 6px, var(--q-bg) 6px 8px),
+    linear-gradient(90deg, var(--q-pink), var(--q-cyan));
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.5);
+  transform: none;
+  clip-path: inset(-12px calc(100% - var(--ask-progress, 1) * 100%) -12px -12px);
+  transition: clip-path 0.12s linear;
+}
+.ask-style-neon .ask-timer-text {
+  min-width: 7ch;
+  font-family: 'Share Tech Mono', ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  text-align: right;
+  color: var(--q-yellow);
+}
+.ask-style-neon .ask-timer-text::before {
+  content: "TTL ";
+  opacity: 0.6;
+}
+.ask-style-neon .ask-options {
+  order: 2;
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.3rem;
+  margin-top: 0.95rem;
+}
+.ask-style-neon .ask-option {
+  appearance: none;
+  padding: 0.42rem 1.35rem 0.36rem 1.25rem;
+  border: 0;
+  background: linear-gradient(0deg, var(--q-cyan) 0 2px, rgba(0, 240, 255, 0.11) 2px);
+  color: var(--q-cyan);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+  clip-path: polygon(0.6rem 0, 100% 0, calc(100% - 0.6rem) 100%, 0 100%);
+  transition: background 0.12s, color 0.12s;
+}
+.ask-style-neon .ask-option:not(:disabled):hover {
+  background: var(--q-cyan);
+  color: #06131a;
+}
+.ask-style-neon .ask-option:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px #fff;
+}
+.ask-style-neon .ask-option:disabled {
+  cursor: default;
+}
+.ask-style-neon .ask-option.selected {
+  background: var(--q-yellow);
+  color: var(--q-bg);
+}
+.ask-style-neon .ask-option.dimmed {
+  background: rgba(255, 255, 255, 0.05);
+  color: #566072;
+}
+.ask-style-neon .ask-status {
+  order: 3;
+  margin-top: 0.9rem;
+  font-family: 'Share Tech Mono', ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--q-pink);
+}
+.ask-style-neon .ask-status::before {
+  content: "[!] ";
+}

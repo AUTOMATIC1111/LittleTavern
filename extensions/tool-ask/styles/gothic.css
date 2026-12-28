@@ -1,0 +1,74 @@
+/* === gothic (claude-fable-5.1-high / gothic) === */
+/* @ask-classes ask-group-fable */
+.ask-style-gothic .ask-card {
+  font-family: 'Crimson Pro', Georgia, serif;
+  color: #e3d9d1;
+  padding: 1.5rem 1.7rem 1.3rem;
+  background: linear-gradient(180deg, #0c0a0e, #15101a);
+  border: 1px solid #5a1b26;
+  box-shadow:
+    inset 0 0 0 1px #0c0a0e,
+    inset 0 0 0 2px #3a1119,
+    0 0 40px rgba(120, 20, 40, 0.25);
+}
+.ask-style-gothic .ask-card::before,
+.ask-style-gothic .ask-card::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #8a2a3c, transparent);
+  pointer-events: none;
+}
+.ask-style-gothic .ask-card::before { top: 7px; }
+.ask-style-gothic .ask-card::after { bottom: 7px; }
+.ask-style-gothic .ask-label {
+  font: 700 1.5rem/1 'UnifrakturCook', serif;
+  color: #b3243a;
+  text-shadow: 0 0 14px rgba(179, 36, 58, 0.55);
+}
+.ask-style-gothic .ask-question {
+  margin-top: 0.7rem;
+  font-size: 1.18rem;
+}
+.ask-style-gothic .ask-question::first-letter {
+  float: left;
+  font-family: 'UnifrakturCook', serif;
+  font-size: 2.6em;
+  line-height: 0.8;
+  margin: 0.08em 0.25em 0 0;
+  color: #b3243a;
+}
+.ask-style-gothic .ask-options { clear: both; gap: 0.55rem; margin-top: 1rem; }
+.ask-style-gothic .ask-option {
+  padding: 0.5rem 1.3rem;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent);
+  box-shadow: inset 0 0 0 1px #5a2a36;
+  clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0 50%);
+  letter-spacing: 0.03em;
+  font-size: 1.02rem;
+}
+.ask-style-gothic .ask-option:not(:disabled):hover {
+  background: rgba(179, 36, 58, 0.2);
+  box-shadow: inset 0 0 0 1px #b3243a;
+  color: #fff;
+}
+.ask-style-gothic .ask-option.selected {
+  background: #5a1420;
+  color: #fbe9ea;
+  box-shadow: inset 0 0 0 1px #d9405a, 0 0 16px rgba(217, 64, 90, 0.45);
+}
+.ask-style-gothic .ask-timer-row { margin-top: 1.1rem; }
+.ask-style-gothic .ask-timer {
+  height: 6px;
+  background: #1d141c;
+  border: 1px solid #3a1119;
+}
+.ask-style-gothic .ask-timer-fill { background: linear-gradient(90deg, #5a1420, #b3243a 70%, #ff7a5a); }
+.ask-style-gothic .ask-timer-text {
+  font-style: italic;
+  font-size: 0.9rem;
+  color: #b3243a;
+}
+.ask-style-gothic .ask-status { font-style: italic; color: #9a7f86; }

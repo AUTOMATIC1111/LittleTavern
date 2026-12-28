@@ -1,0 +1,27 @@
+/* @ask-base ask-group-muse */
+/* ask group: muse */
+:where(.ask-group-muse) .ask-card {
+  width: 100%;
+  box-sizing: border-box;
+  line-height: 1.5;
+  position: relative;
+  overflow-wrap: break-word;
+}
+:where(.ask-group-muse) .ask-card .ask-option {
+  cursor: pointer;
+  line-height: 1.4;
+}
+:where(.ask-group-muse) .ask-card .ask-option:disabled {
+  cursor: default;
+}
+:where(.ask-group-muse) .ask-card .ask-timer {
+  position: relative;
+  overflow: hidden;
+}
+:where(.ask-group-muse) .ask-card .ask-timer-fill {
+  position: absolute;
+  inset: 0;
+  transform: none !important;
+  width: 100%;
+  clip-path: inset(0 calc((1 - var(--ask-progress, 1)) * 100%) 0 0);
+}

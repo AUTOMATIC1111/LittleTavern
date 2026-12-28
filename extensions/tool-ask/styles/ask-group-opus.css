@@ -1,0 +1,15 @@
+/* @ask-base ask-group-opus */
+/* ask group: opus */
+.ask-group-opus .ask-card{position:relative;width:100%;line-height:1.4;margin:.4rem 0}
+.ask-group-opus .ask-label{display:block}
+.ask-group-opus .ask-options{display:flex;flex-wrap:wrap;gap:.5rem}
+.ask-group-opus .ask-option{cursor:pointer;-webkit-appearance:none;appearance:none;text-align:center}
+.ask-group-opus .ask-option:disabled{cursor:default}
+.ask-group-opus .ask-timer-row{display:flex;align-items:center;gap:.6rem}
+.ask-group-opus .ask-timer{position:relative;flex:1;overflow:hidden}
+
+.ask-group-opus .ask-timer-fill{position:absolute;inset:0;transform:none!important;clip-path:inset(0 calc((1 - var(--ask-progress,1)) * 100%) 0 0);transition:clip-path .12s linear}
+.ask-group-opus .ask-timer-text{font-variant-numeric:tabular-nums;white-space:nowrap}
+@keyframes askPulse{50%{opacity:.55}}
+@keyframes askIn{from{opacity:0;transform:translateY(4px)}}
+.ask-group-opus .ask-status{animation:askIn .3s ease}

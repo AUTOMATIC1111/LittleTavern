@@ -1,0 +1,73 @@
+/* === crt (krisa / 07 / retro) === */
+/* @ask-classes ask-group-krisa */
+.ask-style-crt.ask-card,
+.ask-style-crt .ask-card {
+  max-width: none;
+  --ask-surface: repeating-linear-gradient(
+      180deg,
+      rgba(255, 176, 0, 0.05) 0 1px,
+      transparent 1px 3px
+    ),
+    radial-gradient(130% 100% at 50% 0%, #2a1a04, #0b0703 72%);
+  --ask-ink: #ffc46b;
+  --ask-muted: #a1702c;
+  --ask-line: rgba(255, 176, 0, 0.3);
+  --ask-accent: #ffb000;
+  --ask-accent-ink: #2a1a00;
+  --ask-btn: rgba(255, 176, 0, 0.06);
+  --ask-btn-hover: rgba(255, 176, 0, 0.16);
+  --ask-track: #150d02;
+  --ask-radius: 12px;
+  --ask-timer-h: 12px;
+  --ask-timer-round: 2px;
+  --ask-font: "Share Tech Mono", ui-monospace, monospace;
+  padding: 1.1rem 1.15rem 1.15rem;
+  box-shadow: inset 0 0 46px rgba(255, 176, 0, 0.13),
+    inset 0 0 0 2px rgba(255, 176, 0, 0.16), 0 0 44px -16px rgba(255, 176, 0, 0.5);
+  text-shadow: 0 0 7px rgba(255, 176, 0, 0.4);
+}
+.ask-style-crt .ask-label {
+  letter-spacing: 0.26em;
+}
+.ask-style-crt .ask-question {
+  font-size: 1.14rem;
+  line-height: 1.45;
+  color: #ffd79a;
+}
+.ask-style-crt .ask-options {
+  counter-reset: crtfn;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.4rem;
+}
+.ask-style-crt .ask-option {
+  border-radius: 2px;
+  font-size: 0.94rem;
+  text-transform: uppercase;
+}
+.ask-style-crt .ask-option::before {
+  counter-increment: crtfn;
+  content: "F" counter(crtfn) " ";
+  opacity: 0.55;
+}
+.ask-style-crt .ask-option.selected {
+  text-shadow: none;
+  box-shadow: 0 0 18px -4px rgba(255, 176, 0, 0.8);
+}
+.ask-style-crt .ask-timer {
+  box-shadow: inset 0 0 0 1px rgba(255, 176, 0, 0.28);
+}
+.ask-style-crt .ask-timer-fill {
+  background: repeating-linear-gradient(
+    90deg,
+    #ffb000 0 8px,
+    rgba(255, 176, 0, 0.12) 8px 11px
+  );
+}
+.ask-style-crt .ask-timer-text {
+  color: #ffb000;
+  font-size: 0.8rem;
+}
+.ask-style-crt .ask-status {
+  border-radius: 2px;
+}

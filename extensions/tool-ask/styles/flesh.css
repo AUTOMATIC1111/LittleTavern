@@ -1,0 +1,179 @@
+/* === flesh (fable5.2 / 21 / Sutures) === */
+/* Sutures · horror, flesh, undead
+   Bruised, uneven slab. The timer runs along the very top edge and drips;
+   a stitched seam separates the question from wound-like answers. */
+.ask-style-flesh .ask-card {
+  max-width: none;
+  --q-bone: #d9c7a8;
+  --q-blood: #b0131d;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  
+  margin: 0.75rem 0 0.25rem;
+  padding: 1.5rem 1.3rem 1.25rem;
+  overflow: hidden;
+  color: #eadfd0;
+  font-family: 'Crimson Pro', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  font-size: 1.05rem;
+  line-height: 1.4;
+  background:
+    radial-gradient(50% 60% at 15% 20%, rgba(120, 30, 40, 0.55), transparent 70%),
+    radial-gradient(45% 50% at 90% 85%, rgba(80, 25, 70, 0.5), transparent 70%),
+    radial-gradient(35% 40% at 70% 20%, rgba(150, 50, 50, 0.25), transparent 70%),
+    linear-gradient(180deg, #2c1013, #1b0a0c);
+  border: 1px solid #4a1a1d;
+  border-radius: 10px 14px 9px 16px / 14px 9px 16px 10px;
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.6), 0 14px 28px -14px #000;
+}
+.ask-style-flesh .ask-card-pending {
+  animation: q-sutures-pulse 3.4s ease-in-out infinite;
+}
+@keyframes q-sutures-pulse {
+  50% {
+    box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.6), inset 0 0 26px rgba(176, 19, 29, 0.28), 0 14px 28px -14px #000;
+  }
+}
+.ask-style-flesh .ask-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--q-bone);
+  opacity: 0.8;
+}
+.ask-style-flesh .ask-question {
+  margin-top: 0.3rem;
+  font-size: 1.42rem;
+  font-style: italic;
+  line-height: 1.25;
+  color: #f3e6d6;
+}
+.ask-style-flesh .ask-options {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.9rem;
+  padding-top: 1.25rem;
+}
+.ask-style-flesh .ask-options::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -0.3rem;
+  right: -0.3rem;
+  height: 0.75rem;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 0.6rem, var(--q-bone) 0.6rem calc(0.6rem + 2px), transparent calc(0.6rem + 2px) 1.3rem),
+    linear-gradient(rgba(0, 0, 0, 0.75) 0 0) 0 50% / 100% 3px no-repeat;
+  opacity: 0.8;
+}
+.ask-style-flesh .ask-option {
+  appearance: none;
+  padding: 0.4rem 1rem;
+  border: 1px solid #7a2a2e;
+  border-radius: 12px 16px 11px 18px / 16px 11px 18px 12px;
+  background: radial-gradient(120% 140% at 50% 0%, #6e1a20, #40090d);
+  color: #f0dcd0;
+  font-size: 1rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 160, 160, 0.15), inset 0 -6px 10px rgba(0, 0, 0, 0.4);
+  transition: box-shadow 0.2s, border-color 0.2s;
+}
+.ask-style-flesh .ask-option:not(:disabled):hover {
+  border-color: #c0353d;
+  box-shadow: inset 0 0 14px rgba(255, 60, 70, 0.55), 0 0 12px -2px rgba(200, 20, 40, 0.6);
+}
+.ask-style-flesh .ask-option:focus-visible {
+  outline: 2px solid var(--q-bone);
+  outline-offset: 2px;
+}
+.ask-style-flesh .ask-option:disabled {
+  cursor: default;
+}
+.ask-style-flesh .ask-option.selected {
+  padding: calc(0.4rem - 1px) calc(1rem - 1px);
+  border: 2px dashed var(--q-bone);
+  background: #8a1219;
+  color: #fff;
+}
+.ask-style-flesh .ask-option.dimmed {
+  border-color: #3d2a2b;
+  background: #2a1a1b;
+  color: #8f7f78;
+  box-shadow: none;
+}
+.ask-style-flesh .ask-timer-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+.ask-style-flesh .ask-timer {
+  height: 0.5rem;
+  background: rgba(0, 0, 0, 0.5);
+}
+.ask-style-flesh .ask-timer-fill {
+  position: relative;
+  height: 100%;
+  background: linear-gradient(180deg, #d01a26, #8e0f17);
+  transform: none;
+  clip-path: inset(0 calc(100% - var(--ask-progress, 1) * 100%) -1.3rem 0);
+  transition: clip-path 0.12s linear;
+}
+.ask-style-flesh .ask-timer-fill::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 1.2rem;
+  background:
+    radial-gradient(3px 8px at 6% 0, #8e0f17 0 96%, transparent 100%),
+    radial-gradient(4px 15px at 19% 0, #8e0f17 0 96%, transparent 100%),
+    radial-gradient(2.5px 6px at 31% 0, #8e0f17 0 96%, transparent 100%),
+    radial-gradient(4px 12px at 47% 0, #8e0f17 0 96%, transparent 100%),
+    radial-gradient(3px 17px at 58% 0, #8e0f17 0 96%, transparent 100%),
+    radial-gradient(3.5px 9px at 74% 0, #8e0f17 0 96%, transparent 100%),
+    radial-gradient(4px 13px at 88% 0, #8e0f17 0 96%, transparent 100%),
+    radial-gradient(2.5px 7px at 96% 0, #8e0f17 0 96%, transparent 100%);
+}
+.ask-style-flesh .ask-timer-text {
+  position: absolute;
+  top: 1.45rem;
+  right: 1.3rem;
+  font-size: 0.9rem;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.2;
+  color: #e9858c;
+}
+.ask-style-flesh .ask-status {
+  margin-top: 0.9rem;
+  font-style: italic;
+  color: var(--q-bone);
+}
+@media (prefers-reduced-motion: reduce) {
+
+  .ask-style-flesh .ask-card-pending {
+    animation: none;
+  }
+
+}
+
+/* Adjustments and terminal state overrides extracted from shared sections. */
+.ask-style-flesh .ask-timer-row.is-terminal {
+  position: absolute;
+}
+
+.ask-style-flesh .ask-timer-row.is-terminal > .ask-status {
+  top: 0.85rem;
+  left: auto;
+  right: 1.3rem;
+  width: max-content;
+  max-width: 26rem;
+  transform: none;
+  text-align: right;
+}

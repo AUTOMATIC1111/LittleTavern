@@ -1,0 +1,18 @@
+/* === xianxia (claude-opus-5.5-low / 12 / xianxia) === */
+/* @ask-classes ask-group-opus */
+.ask-style-xianxia .ask-card{font-family:'Marcellus',serif;color:#eaf6ff;background:radial-gradient(ellipse at 50% 0,#4a6aa855,transparent 60%),linear-gradient(180deg,#141a30,#0a0e1c);border:1px solid #a8d8ff55;border-radius:16px;padding:1.4rem 1.3rem 1.1rem;box-shadow:0 0 30px #7ac8ff22,inset 0 0 0 1px #ffe8a822}
+.ask-style-xianxia .ask-card::before{content:"";position:absolute;top:-1px;left:20%;right:20%;height:2px;background:linear-gradient(90deg,transparent,#ffe8a8,transparent)}
+.ask-style-xianxia .ask-label{text-align:center;color:#ffe8a8;font-size:.78rem;letter-spacing:.4em;margin-bottom:.5rem}
+.ask-style-xianxia .ask-label::before{content:"☯ "}
+.ask-style-xianxia .ask-question{text-align:center;font-size:1.2rem;margin-bottom:1.1rem;text-shadow:0 0 10px #7ac8ff88}
+.ask-style-xianxia .ask-options{justify-content:center}
+.ask-style-xianxia .ask-option{background:linear-gradient(180deg,#ffffff10,#ffffff04);border:1px solid #a8d8ff44;border-radius:999px;color:#d8ecff;padding:.45rem 1.2rem;transition:.25s}
+.ask-style-xianxia .ask-option:not(:disabled):hover{border-color:#ffe8a8;color:#fff;box-shadow:0 0 16px #ffe8a866;transform:translateY(-2px)}
+.ask-style-xianxia .ask-option.selected{background:linear-gradient(180deg,#ffe8a855,#ffe8a811);border-color:#ffe8a8;color:#fff8e0;box-shadow:0 0 20px #ffe8a855}
+.ask-style-xianxia .ask-option.dimmed{opacity:.3}
+.ask-style-xianxia .ask-timer-row{margin-top:1.2rem}
+.ask-style-xianxia .ask-timer{height:6px;background:#ffffff0c;border-radius:6px}
+.ask-style-xianxia .ask-timer-fill{background:linear-gradient(90deg,#7ac8ff,#c8a8ff,#ffe8a8);border-radius:6px;box-shadow:0 0 10px #c8a8ff}
+.ask-style-xianxia .ask-timer-text{color:#ffe8a8;font-size:.85rem}
+.ask-style-xianxia .ask-timer-text::before{content:"✦ "}
+.ask-style-xianxia .ask-status{margin-top:1rem;text-align:center;color:#a8b8d8;font-style:italic}

@@ -1,0 +1,79 @@
+/* === legal (krisa / 20 / legal) === */
+/* @ask-classes ask-group-krisa */
+.ask-style-legal.ask-card,
+.ask-style-legal .ask-card {
+  --ask-surface: linear-gradient(172deg, #fcf9f2, #f2ece0);
+  --ask-ink: #1b2438;
+  --ask-muted: #6b7285;
+  --ask-line: rgba(27, 42, 74, 0.24);
+  --ask-accent: #1b2a4a;
+  --ask-accent-ink: #f8f4e9;
+  --ask-btn: rgba(255, 255, 255, 0.6);
+  --ask-btn-hover: #ffffff;
+  --ask-track: rgba(27, 42, 74, 0.14);
+  --ask-radius: 2px;
+  --ask-timer-h: 3px;
+  --ask-timer-round: 0px;
+  --ask-font: "Crimson Pro", Georgia, serif;
+  gap: 0.7rem;
+  padding: 1.15rem 1.25rem 1.1rem;
+  box-shadow: 0 20px 40px -30px rgba(10, 18, 36, 0.9);
+}
+.ask-style-legal .ask-label {
+  text-align: center;
+  letter-spacing: 0.32em;
+  font-size: 0.62rem;
+  color: #9a7c33;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid rgba(154, 124, 51, 0.4);
+}
+.ask-style-legal .ask-question {
+  font-size: 1.32rem;
+  font-weight: 600;
+  line-height: 1.4;
+  padding-bottom: 0.55rem;
+  border-bottom: 3px double rgba(27, 42, 74, 0.3);
+}
+.ask-style-legal .ask-options {
+  counter-reset: clause;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.3rem;
+}
+.ask-style-legal .ask-option {
+  border: 1px solid transparent;
+  border-radius: 1px;
+  padding: 0.45rem 0.7rem;
+  font-size: 1.02rem;
+  background: rgba(255, 255, 255, 0.5);
+  box-shadow: inset 2px 0 0 rgba(154, 124, 51, 0.5);
+}
+.ask-style-legal .ask-option::before {
+  counter-increment: clause;
+  content: "(" counter(clause, lower-roman) ")  ";
+  color: #9a7c33;
+  font-style: italic;
+}
+.ask-style-legal .ask-option:hover:not(:disabled) {
+  box-shadow: inset 3px 0 0 #1b2a4a;
+  border-color: rgba(27, 42, 74, 0.25);
+}
+.ask-style-legal .ask-option.selected {
+  box-shadow: inset 3px 0 0 #b08d3f;
+}
+.ask-style-legal .ask-option.selected::before {
+  color: #d9c48c;
+}
+.ask-style-legal .ask-timer-fill {
+  background: linear-gradient(90deg, #1b2a4a, #b08d3f);
+}
+.ask-style-legal .ask-timer-text {
+  font-size: 0.92rem;
+  font-style: italic;
+  color: #6b7285;
+}
+.ask-style-legal .ask-status {
+  font-size: 0.95rem;
+  font-style: italic;
+  border-radius: 1px;
+}

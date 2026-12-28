@@ -1,0 +1,175 @@
+/* === 8bit (fable5.2 / 08 / 8-Bit Quest) === */
+/* 8-Bit Quest · retro, entertainment
+   JRPG dialogue box. HUD row on top (label left, time bar right), a menu list
+   with a ▶ cursor, and a segmented bar whose remaining part ends up red. */
+.ask-style-8bit .ask-card {
+  max-width: none;
+  --q-bg: #15143a;
+  --q-white: #f4f4ff;
+  --q-yellow: #ffd84a;
+  --q-gray: #6b6aa8;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 1rem;
+  width: calc(100% - 8px);
+  
+  margin: calc(0.75rem + 4px) 4px calc(0.25rem + 4px);
+  padding: 0.9rem 1rem 1rem;
+  color: var(--q-white);
+  font-family: 'VT323', 'Courier New', monospace;
+  font-size: 1.35rem;
+  line-height: 1.15;
+  background: var(--q-bg);
+  box-shadow:
+    0 -4px 0 0 var(--q-white),
+    0 4px 0 0 var(--q-white),
+    -4px 0 0 0 var(--q-white),
+    4px 0 0 0 var(--q-white),
+    inset 0 0 0 4px #2d2b6e;
+}
+.ask-style-8bit .ask-label {
+  grid-column: 1;
+  grid-row: 1;
+  font-family: 'VT323', 'VT323', monospace;
+  font-size: 0.6rem;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--q-yellow);
+}
+.ask-style-8bit .ask-timer-row {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.ask-style-8bit .ask-timer {
+  flex: 0 1 9rem;
+  min-width: 2rem;
+  height: 12px;
+  padding: 2px;
+  background: #000;
+  box-shadow: 0 0 0 2px var(--q-white);
+}
+.ask-style-8bit .ask-timer-fill {
+  height: 100%;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 8px, #000 8px 10px),
+    linear-gradient(90deg, #ff4d4d 0 20%, #ffd84a 20% 45%, #4ade80 45%);
+  transform: none;
+  clip-path: inset(0 calc(100% - var(--ask-progress, 1) * 100%) 0 0);
+  transition: clip-path 0.12s linear;
+}
+.ask-style-8bit .ask-timer-text {
+  min-width: 3ch;
+  font-family: 'VT323', 'VT323', monospace;
+  font-size: 0.6rem;
+  line-height: 1;
+  text-align: right;
+}
+.ask-style-8bit .ask-question {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin-top: 0.75rem;
+  font-size: 1.65rem;
+  line-height: 1.1;
+}
+.ask-style-8bit .ask-options {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.1rem 1rem;
+  margin-top: 0.6rem;
+}
+.ask-style-8bit .ask-option {
+  appearance: none;
+  display: flex;
+  gap: 0.45rem;
+  padding: 0.15rem 0.3rem 0.15rem 0;
+  border: 0;
+  background: none;
+  color: var(--q-white);
+  font-size: 1.4rem;
+  text-align: left;
+  cursor: pointer;
+}
+.ask-style-8bit .ask-option::before {
+  content: "\25B6";
+  flex: none;
+  font-size: 0.6em;
+  line-height: 1.9;
+  color: var(--q-yellow);
+  visibility: hidden;
+}
+.ask-style-8bit .ask-option:not(:disabled):hover::before, .ask-style-8bit .ask-option:focus-visible::before {
+  visibility: visible;
+  animation: q-arcade-blink 0.8s steps(1) infinite;
+}
+.ask-style-8bit .ask-option:focus-visible {
+  outline: 2px dotted var(--q-yellow);
+  outline-offset: 1px;
+}
+.ask-style-8bit .ask-option:disabled {
+  cursor: default;
+}
+.ask-style-8bit .ask-option.selected {
+  color: var(--q-yellow);
+}
+.ask-style-8bit .ask-option.selected::before {
+  visibility: visible;
+}
+.ask-style-8bit .ask-option.dimmed {
+  color: var(--q-gray);
+}
+@keyframes q-arcade-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+.ask-style-8bit .ask-status {
+  grid-column: 1 / -1;
+  grid-row: 4;
+  margin-top: 0.8rem;
+  font-family: 'VT323', 'VT323', monospace;
+  font-size: 0.58rem;
+  line-height: 1.7;
+  text-transform: uppercase;
+  color: #ff6b6b;
+}
+@media (prefers-reduced-motion: reduce) {
+
+  .ask-style-8bit .ask-option::before {
+    animation: none !important;
+  }
+
+}
+
+/* Adjustments and terminal state overrides extracted from shared sections. */
+.ask-style-8bit .ask-label {
+  font-size: 0.78rem;
+}
+
+.ask-style-8bit .ask-timer-text {
+  font-size: 0.78rem;
+}
+
+.ask-style-8bit .ask-status {
+  font-size: 0.75rem;
+}
+
+.ask-style-8bit .ask-label {
+  font-size: 1.1rem;
+}
+
+.ask-style-8bit .ask-option {
+  font-size: 1.55rem;
+}
+
+.ask-style-8bit .ask-status {
+  font-size: 0.85rem;
+}

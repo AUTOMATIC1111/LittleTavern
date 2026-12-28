@@ -1,0 +1,56 @@
+/* === basecamp (kirsa2 / 17 / basecamp) === */
+/* @ask-classes ask-group-kirsa2 */
+.ask-style-basecamp .ask-card {
+  max-width: 58ch;
+  padding: 1.2rem 1.25rem 1.15rem;
+  color: #ece0c9;
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  background:
+    radial-gradient(90% 70% at 50% 120%, #6b3a1533 0%, transparent 60%),
+    linear-gradient(170deg, #1c2419 0%, #141a12 60%, #10140e 100%);
+  border: 1px solid #3f4b34;
+  border-radius: 10px;
+  box-shadow: 0 26px 50px -30px #000, inset 0 1px 0 #ffffff0d;
+}
+.ask-style-basecamp .ask-card::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 10px; pointer-events: none;
+  background:
+    repeating-linear-gradient(45deg, #ffffff06 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(-45deg, #00000014 0 1px, transparent 1px 4px);
+}
+.ask-style-basecamp .ask-card::after {
+  content: ""; position: absolute; inset: 6px; border-radius: 7px; pointer-events: none;
+  border: 1px dashed #7c8a6455;
+}
+.ask-style-basecamp .ask-label {
+  font-size: 0.62rem; letter-spacing: 0.24em; color: #ff8a3d;
+}
+.ask-style-basecamp .ask-label::before { content: "◭ "; }
+.ask-style-basecamp .ask-question { font-size: 1.02rem; color: #fbf3e2; line-height: 1.5; margin-top: 0.55rem; }
+.ask-style-basecamp .ask-options { flex-direction: column; gap: 0.3rem; }
+.ask-style-basecamp .ask-option {
+  flex: 1 1 auto; display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.5rem 0.75rem; font-size: 0.88rem; color: #dfd3bb;
+  background: #ffffff08; border: 1px solid #ffffff0f; border-left: 3px solid #7c8a64; border-radius: 6px;
+}
+.ask-style-basecamp .ask-option::before {
+  content: ""; width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%;
+  background: #4a5540; box-shadow: inset 0 0 0 1px #00000060; transition: all 0.2s ease;
+}
+.ask-style-basecamp .ask-option:hover:not(:disabled) {
+  background: #ff8a3d14; border-left-color: #ff8a3d; color: #fff3e2; transform: translateX(2px);
+}
+.ask-style-basecamp .ask-option:hover:not(:disabled)::before { background: #ff8a3d; box-shadow: 0 0 10px #ff8a3daa; }
+.ask-style-basecamp .ask-option.selected {
+  background: linear-gradient(90deg, #ff8a3d22, transparent);
+  border-left-color: #ff8a3d; color: #fff3e2; font-weight: 600;
+}
+.ask-style-basecamp .ask-option.selected::before { background: #ffb066; box-shadow: 0 0 12px #ff8a3d; }
+.ask-style-basecamp .ask-option.dimmed { opacity: 0.36; }
+.ask-style-basecamp .ask-timer { height: 8px; border-radius: 999px; background: #0c100a; box-shadow: inset 0 0 0 1px #3f4b34; }
+.ask-style-basecamp .ask-timer-fill {
+  background: linear-gradient(90deg, #6b2d0e, #d1541c 55%, #ffb066);
+  filter: drop-shadow(0 0 6px #ff8a3d88);
+}
+.ask-style-basecamp .ask-timer-text { color: #ffb066; opacity: 1; font-size: 0.7rem; }
+.ask-style-basecamp .ask-status { color: #ff8a3d; font-style: italic; }

@@ -1,0 +1,65 @@
+/* === eldritch (claude-haiku-5.5-high / eldritch) === */
+/* @ask-classes ask-group-haiku */
+.ask-style-eldritch .ask-card {
+  gap: 0.9rem;
+  padding: 1.3rem 1.4rem 1.2rem;
+  color: #d6dcc4;
+  border: 1px solid #3c4f44;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(120, 200, 150, 0.12), transparent 60%),
+    repeating-radial-gradient(circle at 50% 120%, rgba(160, 190, 150, 0.05) 0 2px, transparent 2px 14px),
+    linear-gradient(180deg, #1b2420, #0c110e);
+  box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.85), 0 0 30px rgba(60, 150, 100, 0.15);
+}
+.ask-style-eldritch .ask-label {
+  font: 400 0.7rem 'Oswald', sans-serif;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #8fb89a;
+}
+.ask-style-eldritch .ask-label::before { content: '◉ '; color: #6fbf8c; }
+.ask-style-eldritch .ask-question {
+  font: 400 1.3rem/1.45 'IM Fell English', serif;
+  color: #e3e6cf;
+  text-shadow: 0 0 10px rgba(120, 220, 160, 0.25);
+}
+.ask-style-eldritch .ask-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+}
+.ask-style-eldritch .ask-option {
+  justify-content: flex-start;
+  min-height: 2.6rem;
+  padding: 0.6rem 0.8rem;
+  font: 400 1.05rem 'IM Fell English', serif;
+  color: #cfd9bf;
+  background: rgba(10, 18, 14, 0.7);
+  border: 1px solid #4d6656;
+  border-radius: 3px 10px 4px 12px;
+  transition: border-color 0.2s, background-color 0.2s, text-shadow 0.2s;
+}
+.ask-style-eldritch .ask-option::before { content: '◉'; font-size: 0.8rem; color: #6fbf8c; opacity: 0.7; }
+.ask-style-eldritch .ask-option:hover:not(:disabled) {
+  border-color: #8fe0a8;
+  background: rgba(40, 80, 60, 0.35);
+  text-shadow: 0 0 8px rgba(143, 224, 168, 0.5);
+}
+.ask-style-eldritch .ask-option.selected {
+  background: rgba(60, 130, 90, 0.4);
+  border-color: #9ff0b8;
+  color: #f0ffe6;
+  box-shadow: 0 0 18px rgba(120, 220, 160, 0.35);
+}
+.ask-style-eldritch .ask-option.dimmed { opacity: 0.28; filter: grayscale(1) blur(0.3px); }
+.ask-style-eldritch .ask-timer {
+  height: 0.4rem;
+  background: #0a120e;
+  border: 1px solid #2b3c33;
+}
+.ask-style-eldritch .ask-timer-fill {
+  background: linear-gradient(90deg, #1e5b3c, #49c27f 60%, #b8ffd0);
+  background-size: 100cqw 100%;
+  box-shadow: 0 0 14px rgba(100, 230, 160, 0.5);
+}
+.ask-style-eldritch .ask-timer-text { font: 400 0.95rem 'IM Fell English', serif; color: #9ccdab; }
+.ask-style-eldritch .ask-status { font: italic 1rem 'IM Fell English', serif; color: #c99d9d; }

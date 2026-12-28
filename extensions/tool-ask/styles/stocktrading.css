@@ -1,0 +1,77 @@
+/* === stocktrading (krisa / 28 / finance) === */
+/* @ask-classes ask-group-krisa */
+.ask-style-stocktrading.ask-card,
+.ask-style-stocktrading .ask-card {
+  max-width: none;
+  --ask-surface: linear-gradient(180deg, #0e1218, #080a0d);
+  --ask-ink: #dce4ec;
+  --ask-muted: #7d8894;
+  --ask-line: rgba(255, 255, 255, 0.1);
+  --ask-accent: #26d07c;
+  --ask-accent-ink: #04140c;
+  --ask-btn: rgba(255, 255, 255, 0.035);
+  --ask-btn-hover: rgba(38, 208, 124, 0.14);
+  --ask-track: #131820;
+  --ask-radius: 4px;
+  --ask-timer-h: 5px;
+  --ask-timer-round: 1px;
+  --ask-font: "Space Mono", ui-monospace, monospace;
+  gap: 0.7rem;
+  padding-top: 1.15rem;
+  box-shadow: 0 22px 42px -32px #000;
+}
+.ask-style-stocktrading .ask-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, #26d07c, #ffc53d 55%, #ff4d4d);
+  opacity: 0.85;
+}
+.ask-style-stocktrading .ask-label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.6rem;
+  letter-spacing: 0.22em;
+  color: #26d07c;
+}
+.ask-style-stocktrading .ask-label::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #26d07c;
+  box-shadow: 0 0 10px rgba(38, 208, 124, 0.9);
+}
+.ask-style-stocktrading .ask-question {
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  font-size: 1.02rem;
+  line-height: 1.5;
+}
+.ask-style-stocktrading .ask-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.35rem;
+}
+.ask-style-stocktrading .ask-option {
+  border-radius: 3px;
+  border-left: 2px solid rgba(38, 208, 124, 0.45);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.ask-style-stocktrading .ask-option:hover:not(:disabled) {
+  border-left-color: #26d07c;
+  color: #b9ffdc;
+}
+.ask-style-stocktrading .ask-option.selected {
+  border-left-color: rgba(4, 20, 12, 0.5);
+}
+.ask-style-stocktrading .ask-timer-fill {
+  background: linear-gradient(90deg, #ff4d4d 0 12%, #ffc53d 30%, #26d07c 62%);
+}
+.ask-style-stocktrading .ask-timer-text {
+  color: #26d07c;
+  font-size: 0.72rem;
+}
