@@ -4,7 +4,7 @@ import { File } from 'node:buffer';
 import { createBrowserEnvironment, jsonResponse } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { chatRoutes, prepareChat } from './support/chat-fixture.js';
-import { characterFormFromCard } from '../public/forms.js';
+import { characterFormFromCard, cloneCharacterGreetings } from '../public/forms.js';
 import { activeSwipeOf, messageDisplayText, messageIsUser } from '../public/message-view.js';
 import { messageFixture, textSegment, userMessageFixture } from './support/message-fixtures.js';
 import { on } from '../public/extension-core/events.js';
@@ -407,8 +407,8 @@ test('stages a character avatar through the extension API', async () => {
   bindApp(harness.app);
   try {
     const app = prepareChat(harness);
-    app.characterEditOriginal = { name: 'Iris', alternate_greetings: [], persona_fields: [] };
-    app.characterEditForm = { name: 'Iris', alternate_greetings: [], persona_fields: [] };
+    app.characterEditOriginal = { name: 'Iris', greetings: [{ text: '', images: [] }], persona_fields: [] };
+    app.characterEditForm = { name: 'Iris', greetings: [{ text: '', images: [] }], persona_fields: [] };
     app.characterAvatarCrop = { zoom: 2, x: 0.25, y: 0.5 };
     const url = api.characters.stageAvatar(new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }));
     assert.ok(url);
@@ -427,8 +427,8 @@ test('tracks avatar crop changes as draft edits', async () => {
   bindApp(harness.app);
   try {
     const app = prepareChat(harness);
-    app.characterEditOriginal = { name: 'Iris', alternate_greetings: [], persona_fields: [] };
-    app.characterEditForm = { name: 'Iris', alternate_greetings: [], persona_fields: [] };
+    app.characterEditOriginal = { name: 'Iris', greetings: [{ text: '', images: [] }], persona_fields: [] };
+    app.characterEditForm = { name: 'Iris', greetings: [{ text: '', images: [] }], persona_fields: [] };
     app.characterAvatarCropOriginal = null;
 
     app.setCharacterAvatarCrop({ zoom: 2, x: 0.25, y: 0.5 });
@@ -585,8 +585,8 @@ test('sends the avatar crop with the saved character card', async () => {
     const app = prepareChat(harness);
     app.selectedCharacter = { ...app.selectedCharacter, hasAvatar: true, avatarUrl: '/api/characters/iris/avatar?v=1' };
     const form = characterFormFromCard({ name: 'Iris' });
-    app.characterEditOriginal = { ...form, alternate_greetings: [...form.alternate_greetings], persona_fields: [...form.persona_fields] };
-    app.characterEditForm = { ...form, alternate_greetings: [...form.alternate_greetings], persona_fields: [...form.persona_fields] };
+    app.characterEditOriginal = { ...form, greetings: cloneCharacterGreetings(form.greetings), persona_fields: [...form.persona_fields] };
+    app.characterEditForm = { ...form, greetings: cloneCharacterGreetings(form.greetings), persona_fields: [...form.persona_fields] };
     app.characterAvatarCrop = { zoom: 2, x: 0.25, y: 0.5 };
     app.characterAvatarCropOriginal = { zoom: 2, x: 0.25, y: 0.5 };
 

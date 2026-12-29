@@ -107,35 +107,42 @@ test('reverts added and removed greetings', () => {
   const card = { name: 'Iris', first_mes: 'Hello.', alternate_greetings: ['Second.', 'Third.'] };
   const original = characterFormFromCard(card);
   const form = characterFormFromCard(card);
-  form.alternate_greetings = ['Inserted.', 'Second.', 'Third.'];
+  form.greetings = [
+    { text: 'Hello.', images: [] },
+    { text: 'Inserted.', images: [] },
+    { text: 'Second.', images: [] },
+    { text: 'Third.', images: [] }
+  ];
 
   let context = changeContext(form, original);
   let group = groupByKey(collectCharacterChanges(context), 'greeting-added:1');
   assert.equal(group.note, 'Added');
   revertGroup(context, group);
-  assert.deepEqual(form.alternate_greetings, ['Second.', 'Third.']);
+  assert.deepEqual(form.greetings.map(entry => entry.text), ['Hello.', 'Second.', 'Third.']);
 
-  form.alternate_greetings = ['Third.'];
+  form.greetings = [
+    { text: 'Hello.', images: [] },
+    { text: 'Third.', images: [] }
+  ];
   context = changeContext(form, original);
   group = groupByKey(collectCharacterChanges(context), 'greeting-removed:1');
   assert.equal(group.note, 'Removed');
   revertGroup(context, group);
-  assert.deepEqual(form.alternate_greetings, ['Second.', 'Third.']);
-  assert.equal(form.first_mes, 'Hello.');
+  assert.deepEqual(form.greetings.map(entry => entry.text), ['Hello.', 'Second.', 'Third.']);
 });
 
 test('reverts a modified greeting section', () => {
   const card = { name: 'Iris', first_mes: 'Hello there.\nHow are you?' };
   const original = characterFormFromCard(card);
   const form = characterFormFromCard(card);
-  form.first_mes = 'Hello there.\nHow are you today?';
+  form.greetings[0].text = 'Hello there.\nHow are you today?';
 
   const context = changeContext(form, original);
   const group = groupByKey(collectCharacterChanges(context), 'greeting:0');
   assert.equal(group.section, 'Greetings');
   assert.equal(group.hunks.length, 1);
   revertGroup(context, group, group.hunks[0]);
-  assert.equal(form.first_mes, 'Hello there.\nHow are you?');
+  assert.equal(form.greetings[0].text, 'Hello there.\nHow are you?');
 });
 
 test('reverts tags one at a time', () => {
@@ -269,8 +276,10 @@ test('reverts a removed greeting after an edited one at its original index', () 
   const card = { name: 'Iris', first_mes: 'A', alternate_greetings: ['B', 'C'] };
   const original = characterFormFromCard(card);
   const form = characterFormFromCard(card);
-  form.first_mes = 'A2';
-  form.alternate_greetings = ['C'];
+  form.greetings = [
+    { text: 'A2', images: [] },
+    { text: 'C', images: [] }
+  ];
 
   const context = changeContext(form, original);
   const groups = collectCharacterChanges(context);
@@ -278,8 +287,7 @@ test('reverts a removed greeting after an edited one at its original index', () 
   const removed = groupByKey(groups, 'greeting-removed:1');
   assert.equal(removed.note, 'Removed');
   revertGroup(context, removed);
-  assert.equal(form.first_mes, 'A2');
-  assert.deepEqual(form.alternate_greetings, ['B', 'C']);
+  assert.deepEqual(form.greetings.map(entry => entry.text), ['A2', 'B', 'C']);
 });
 
 test('reverts removed greetings in order regardless of click order', () => {
@@ -287,8 +295,7 @@ test('reverts removed greetings in order regardless of click order', () => {
   const original = characterFormFromCard(card);
   const changed = () => {
     const form = characterFormFromCard(card);
-    form.first_mes = 'D';
-    form.alternate_greetings = [];
+    form.greetings = [{ text: 'D', images: [] }];
     return form;
   };
 
@@ -298,8 +305,7 @@ test('reverts removed greetings in order regardless of click order', () => {
   for (const key of ['greeting-removed:0', 'greeting-removed:1', 'greeting-removed:2']) {
     revertGroup(context, groupByKey(groups, key));
   }
-  assert.equal(forward.first_mes, 'A');
-  assert.deepEqual(forward.alternate_greetings, ['B', 'C', 'D']);
+  assert.deepEqual(forward.greetings.map(entry => entry.text), ['A', 'B', 'C', 'D']);
 
   const reversed = changed();
   context = changeContext(reversed, original);
@@ -307,8 +313,7 @@ test('reverts removed greetings in order regardless of click order', () => {
   for (const key of ['greeting-removed:2', 'greeting-removed:1', 'greeting-removed:0']) {
     revertGroup(context, groupByKey(groups, key));
   }
-  assert.equal(reversed.first_mes, 'A');
-  assert.deepEqual(reversed.alternate_greetings, ['B', 'C', 'D']);
+  assert.deepEqual(reversed.greetings.map(entry => entry.text), ['A', 'B', 'C', 'D']);
 });
 
 test('does not repeat tag changes for duplicate tags', () => {
@@ -324,6 +329,54 @@ test('does not repeat tag changes for duplicate tags', () => {
   assert.equal(new Set(group.hunks.map(hunk => hunk.key)).size, group.hunks.length);
   revertGroup(context, group, group.hunks[0]);
   assert.equal(form.tags, 'mage');
+});
+
+test('describes greeting image changes without identical diff lines', () => {
+  const card = {
+    name: 'Iris',
+    first_mes: 'Hello.',
+    greeting_images: [[{ id: 'img_one', path: '/images/img_one.png', mime: 'image/png', modelVisible: true }]]
+  };
+  const original = characterFormFromCard(card);
+  const form = characterFormFromCard(card);
+  form.greetings[0].images[0].fullsize = true;
+
+  const context = changeContext(form, original);
+  const group = groupByKey(collectCharacterChanges(context), 'greeting-images');
+  assert.ok(group);
+  assert.equal(group.lines.length, 2);
+  assert.notEqual(group.lines[0].text, group.lines[1].text);
+  assert.match(group.lines[1].text, /1 full size/);
+  revertGroup(context, group);
+  assert.deepEqual(form.greetings, original.greetings);
+
+  form.greetings[0].images = [{ id: 'img_two', path: '/images/img_two.png', mime: 'image/png', modelVisible: true }];
+  const replaced = groupByKey(collectCharacterChanges(changeContext(form, original)), 'greeting-images');
+  assert.equal(replaced.lines.length, 1);
+  assert.match(replaced.lines[0].text, /image references changed/);
+});
+
+test('aligns greeting images after deleting one greeting and editing another', () => {
+  const first = { id: 'img_one', path: '/images/img_one.png', mime: 'image/png', modelVisible: true };
+  const second = { id: 'img_two', path: '/images/img_two.png', mime: 'image/png', modelVisible: true };
+  const original = {
+    greetings: [
+      { text: 'A', images: [first] },
+      { text: 'B', images: [second] }
+    ]
+  };
+  const unchangedImages = { greetings: [{ text: 'B2', images: [second] }] };
+  assert.equal(groupByKey(collectCharacterChanges(changeContext(unchangedImages, original)), 'greeting-images'), undefined);
+
+  const third = { id: 'img_three', path: '/images/img_three.png', mime: 'image/png', modelVisible: true };
+  const form = { greetings: [{ text: 'B2', images: [third] }] };
+  const context = changeContext(form, original);
+  const group = groupByKey(collectCharacterChanges(context), 'greeting-images');
+  assert.ok(group);
+  assert.equal(group.lines.length, 1);
+  assert.equal(group.lines[0].text, 'Greeting 1: image references changed');
+  revertGroup(context, group);
+  assert.deepEqual(form.greetings[0].images, [second]);
 });
 
 test('restores removed lorebook entries at their original positions', () => {

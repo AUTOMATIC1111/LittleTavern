@@ -57,6 +57,7 @@ const LlmRoutingTable = (await import('../public/components/llm-routing.js')).de
 const ImagegenProfiles = (await import('../public/components/imagegen-profiles.js')).default;
 const ShortcutRecorder = (await import('../public/components/shortcut-recorder.js')).default;
 const PromptProgress = (await import('../public/components/prompt-progress.js')).default;
+const GreetingMedia = (await import('../public/components/greeting-media.js')).default;
 const { PANEL_TEMPLATE: BookquotesPanelTemplate } = await import('../extensions/bookquotes/client.js');
 const quickView = await readFile(new URL('../public/views/sidebars/quick.html', import.meta.url), 'utf8');
 const pickerView = await readFile(new URL('../public/views/picker.html', import.meta.url), 'utf8');
@@ -74,7 +75,7 @@ const settingsPanelViews = await Promise.all(
 const connectionsFormView = await readFile(new URL('../public/views/connections/form.html', import.meta.url), 'utf8');
 
 test('compiles the generated settings component templates', () => {
-  for (const component of [AsyncSelect, EditablePicker, RequestParameterControl, RequestParameterField, SettingsControl, SettingsFields, SettingHelp, ExtensionSettingsPanel, SecretField, LlmRoutingTable, ImagegenProfiles, ShortcutRecorder, PromptProgress]) {
+  for (const component of [AsyncSelect, EditablePicker, RequestParameterControl, RequestParameterField, SettingsControl, SettingsFields, SettingHelp, ExtensionSettingsPanel, SecretField, LlmRoutingTable, ImagegenProfiles, ShortcutRecorder, PromptProgress, GreetingMedia]) {
     assert.doesNotThrow(() => compile(component.template));
   }
 });

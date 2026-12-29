@@ -266,7 +266,9 @@ export function renderedClickTarget(container, clientX, clientY, rawText, option
     : document.elementFromPoint ? document.elementFromPoint(clientX, clientY) : null;
   const image = element && container.contains(element) && element.closest ? element.closest('img') : null;
   if (image) {
-    const offset = rawImageOffset(rawText, image.getAttribute('src'));
+    const source = image.closest?.('[data-asset-uri]')?.getAttribute('data-asset-uri')
+      || image.getAttribute('src');
+    const offset = rawImageOffset(rawText, source);
     if (offset !== null) return { offset, top: image.getBoundingClientRect().top };
   }
   const position = pointPosition(clientX, clientY, shadowRoot);

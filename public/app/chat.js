@@ -956,6 +956,7 @@ export const chatMethods = {
     this.characterEditForm = emptyCharacterForm();
     this.characterEditOriginal = null;
     this.characterEditError = '';
+    this.greetingImageStaging.release();
     this.clearPendingAvatarUpload();
     this.avatarRemovePending = false;
     this.characterAvatarCrop = null;

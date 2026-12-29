@@ -9,14 +9,16 @@ import { scanInlineTags } from '../inline-parser.js';
 import { previewInlineExecution } from '../inline-materialize.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { anchorItems, characterEditTabs } from '../extension-core/registry.js';
-import { CHARACTER_EDIT_FIELDS, characterFieldChanged as formFieldChanged, characterFormFromCard, characterGreetingsChanged, emptyCharacterForm, greetingChanged as greetingFieldChanged } from '../forms.js';
+import { CHARACTER_EDIT_FIELDS, characterFieldChanged as formFieldChanged, characterFormFromCard, characterGreetingFields, characterGreetingsChanged, cloneCharacterGreetings, emptyCharacterForm, greetingChanged as greetingFieldChanged } from '../forms.js';
 import { collectCharacterChanges, revertCharacterChange } from '../character-changes.js';
 import { clearCharacterChatDrafts, clearLastChat } from '../session-prefs.js';
 import { moveItem } from '../primitives.js';
 import { caretLineTop, renderedClickTarget } from '../greeting-caret.js';
 import { normalizeAvatarCrop, sameAvatarCrop } from '../avatar-crop.js';
+import { greetingImageIds } from '../greetings.js';
 import { approximateTokenCount } from '../tokenize.js';
 import { messageIsAssistant } from '../message-view.js';
+import { referencedAssetUris } from '../asset-uri.js';
 import { runExclusiveChatAction } from './session-lock.js';
 import { performSelectCharacter } from './navigation.js';
 
@@ -357,30 +359,27 @@ export const charactersMethods = {
     resolve?.(selection);
   },
   addGreeting() {
-    this.characterEditForm.alternate_greetings.push('');
-    this.characterGreetingIndex = this.characterGreetingList.length - 1;
+    const greetings = cloneCharacterGreetings(this.characterEditForm.greetings);
+    greetings.push({ text: '', images: [] });
+    this.characterEditForm.greetings = greetings;
+    this.characterGreetingIndex = greetings.length - 1;
   },
   deleteGreeting(index) {
     if (index < 0 || index >= this.characterGreetingList.length) return;
-    if (index === 0) {
-      if (this.characterEditForm.alternate_greetings.length) {
-        this.characterEditForm.first_mes = this.characterEditForm.alternate_greetings.shift();
-      } else {
-        this.characterEditForm.first_mes = '';
-      }
-    } else {
-      this.characterEditForm.alternate_greetings.splice(index - 1, 1);
-    }
+    const greetings = cloneCharacterGreetings(this.characterEditForm.greetings);
+    const removed = greetings.splice(index, 1)[0];
+    if (greetings.length === 0) greetings.push({ text: '', images: [] });
+    this.characterEditForm.greetings = greetings;
+    this.greetingImageStaging.release((removed?.images || []).map(record => record?.id).filter(Boolean));
     if (this.characterGreetingIndex > index) this.characterGreetingIndex -= 1;
-    this.characterGreetingIndex = Math.min(this.characterGreetingIndex, this.characterGreetingList.length - 1);
+    this.characterGreetingIndex = Math.max(0, Math.min(this.characterGreetingIndex, this.characterGreetingList.length - 1));
   },
   moveGreeting(fromIndex, toIndex) {
-    const greetings = [...this.characterGreetingList];
+    const greetings = cloneCharacterGreetings(this.characterEditForm.greetings);
     if (fromIndex < 0 || fromIndex >= greetings.length) return;
     const selected = this.characterGreetingIndex;
     const target = moveItem(greetings, fromIndex, toIndex);
-    this.characterEditForm.first_mes = greetings[0] ?? '';
-    this.characterEditForm.alternate_greetings = greetings.slice(1);
+    this.characterEditForm.greetings = greetings;
     if (selected === fromIndex) {
       this.characterGreetingIndex = target;
     } else if (fromIndex < selected && selected < toIndex) {
@@ -551,7 +550,7 @@ export const charactersMethods = {
     return formFieldChanged(this.characterEditForm, this.characterEditOriginal, field);
   },
   greetingChanged(index) {
-    return greetingFieldChanged(this.characterGreetingList, this.characterEditOriginal, index);
+    return greetingFieldChanged(this.characterEditForm.greetings, this.characterEditOriginal?.greetings, index);
   },
   personaFieldChanged(fieldId) {
     if (!this.characterEditOriginal) return false;
@@ -561,6 +560,7 @@ export const charactersMethods = {
   },
   async loadCharacterEditor() {
     if (!this.selectedCharacter) {
+      this.greetingImageStaging.release();
       this.characterEditId = null;
       this.characterEditForm = emptyCharacterForm();
       this.characterEditOriginal = null;
@@ -590,6 +590,7 @@ export const charactersMethods = {
       this.characterLorebook = null;
       this.characterLorebookOriginal = null;
       if (this.characterEditId !== this.selectedCharacter?.id) {
+        this.greetingImageStaging.release();
         this.characterEditId = null;
         this.characterEditForm = emptyCharacterForm();
         this.characterEditOriginal = null;
@@ -599,6 +600,7 @@ export const charactersMethods = {
     }
   },
   applyCharacterEditor(card) {
+    this.greetingImageStaging.release();
     const form = characterFormFromCard(card);
     const lorebook = lorebookDraft(card?.lorebook);
     this.characterLorebook = lorebook;
@@ -609,17 +611,17 @@ export const charactersMethods = {
     this.characterEditId = card?.id ?? this.selectedCharacter?.id ?? null;
     this.characterEditForm = {
       ...form,
-      alternate_greetings: [...form.alternate_greetings],
+      greetings: cloneCharacterGreetings(form.greetings),
       persona_fields: [...form.persona_fields],
       extensions: JSON.parse(JSON.stringify(form.extensions ?? {}))
     };
     this.characterEditOriginal = {
       ...form,
-      alternate_greetings: [...form.alternate_greetings],
+      greetings: cloneCharacterGreetings(form.greetings),
       persona_fields: [...form.persona_fields],
       extensions: JSON.parse(JSON.stringify(form.extensions ?? {}))
     };
-    this.characterGreetingIndex = Math.min(this.characterGreetingIndex, form.alternate_greetings.length);
+    this.characterGreetingIndex = Math.min(this.characterGreetingIndex, Math.max(0, form.greetings.length - 1));
     this.characterGreetingEditing = false;
     this.characterCreatorNotesEditing = false;
     this.characterEditError = '';
@@ -627,18 +629,20 @@ export const charactersMethods = {
     this.characterAvatarCropOriginal = this.characterAvatarCrop;
     this.clearPendingAvatarUpload();
     this.avatarRemovePending = false;
+    if (form.greetings.some(entry => Array.isArray(entry.images) && entry.images.length > 0)) this.ensureVisionSupport();
   },
   async revertCharacterEditor() {
     if (!this.characterEditOriginal) return;
+    this.greetingImageStaging.release();
     this.characterEditForm = {
       ...this.characterEditOriginal,
-      alternate_greetings: [...this.characterEditOriginal.alternate_greetings],
+      greetings: cloneCharacterGreetings(this.characterEditOriginal.greetings),
       persona_fields: [...this.characterEditOriginal.persona_fields],
       extensions: JSON.parse(JSON.stringify(this.characterEditOriginal.extensions ?? {}))
     };
     this.characterLorebook = cloneLorebook(this.characterLorebookOriginal);
     this.characterAvatarCrop = this.characterAvatarCropOriginal;
-    this.characterGreetingIndex = Math.min(this.characterGreetingIndex, this.characterEditOriginal.alternate_greetings.length);
+    this.characterGreetingIndex = Math.min(this.characterGreetingIndex, Math.max(0, this.characterEditOriginal.greetings.length - 1));
     this.characterGreetingEditing = false;
     this.characterCreatorNotesEditing = false;
     this.characterEditError = '';
@@ -665,6 +669,7 @@ export const charactersMethods = {
       this.avatarRemovePending = false;
       return;
     }
+    const greetingImageIdsBefore = greetingImageIds(this.characterEditForm?.greetings?.map(entry => entry?.images));
     const changed = revertCharacterChange(group, hunk, {
       form: this.characterEditForm,
       original: this.characterEditOriginal,
@@ -677,6 +682,9 @@ export const charactersMethods = {
       setAvatarCrop: this.setCharacterAvatarCrop
     });
     if (!changed) return;
+    const greetingImageIdsAfter = greetingImageIds(this.characterEditForm?.greetings?.map(entry => entry?.images));
+    const removedGreetingImageIds = [...greetingImageIdsBefore].filter(id => !greetingImageIdsAfter.has(id));
+    if (removedGreetingImageIds.length > 0) this.greetingImageStaging.release(removedGreetingImageIds);
     this.characterGreetingIndex = Math.max(0, Math.min(this.characterGreetingIndex, this.characterGreetingList.length - 1));
     this.characterGreetingEditing = false;
     this.characterCreatorNotesEditing = false;
@@ -825,14 +833,21 @@ export const charactersMethods = {
     this.characterEditSaving = true;
     this.characterEditError = '';
     const previousName = this.characterEditOriginal?.name ?? '';
+    let greetingSave = null;
     try {
+      greetingSave = await this.prepareGreetingImagesForSave(this.selectedCharacter.id);
+      const { greetings, ...formFields } = this.characterEditForm;
       const payload = {
-        ...this.characterEditForm,
+        ...formFields,
+        ...characterGreetingFields(greetings, greetingSave.lists),
         tags: this.characterEditForm.tags.split(',').map(tag => tag.trim()).filter(Boolean),
         avatar_crop: this.avatarRemovePending ? null : this.characterAvatarCrop
       };
       if (this.characterLorebookChanged) payload.lorebook = lorebookPayload(this.characterLorebook);
       const data = await httpApi.updateCharacter(this.selectedCharacter.id, payload);
+      const save = greetingSave;
+      greetingSave = null;
+      save.commit();
       let character = data.character;
       if (this.avatarPendingFile) {
         const avatar = await httpApi.uploadAvatar(this.selectedCharacter.id, this.avatarPendingFile);
@@ -847,10 +862,12 @@ export const charactersMethods = {
         if (typeof tab.apply !== 'function') continue;
         await tab.apply();
       }
+      const greetingChanged = previousName !== character.name || characterGreetingsChanged(characterFormFromCard(character), this.characterEditOriginal);
+      const previousCharacter = this.selectedCharacter ? { ...this.selectedCharacter } : null;
       this.applyCharacterEditor(character);
-      if (this.selectedCharacter) {
+      if (previousCharacter) {
         this.selectedCharacter = {
-          ...this.selectedCharacter,
+          ...previousCharacter,
           hasAvatar: character.hasAvatar ?? false,
           avatarUrl: character.avatarUrl ?? null
         };
@@ -862,11 +879,11 @@ export const charactersMethods = {
       const updated = await this.characterById(this.selectedCharacter.id);
       if (updated) this.selectedCharacter = updated;
       if (this.selectedChat) this.selectedChat.characterName = character.name;
-      const greetingChanged = previousName !== character.name || characterGreetingsChanged(character, this.characterEditOriginal);
       if (greetingChanged && this.selectedChat && !this.selectedChat.draft && this.selectedChat.characterId === this.selectedCharacter.id && this.messages.length <= 1 && !this.isGenerating && !this.chatConflict) {
         await this.openChat({ name: this.selectedChat.name });
       }
     } catch (error) {
+      if (greetingSave) await greetingSave.rollback();
       this.characterEditError = error.message;
     } finally {
       this.characterEditSaving = false;
@@ -1163,24 +1180,37 @@ export const charactersComputed = {
     return this.uiSettings.portraitTabs === 'all' || this.activeTab === 'chat';
   },
   characterGreetingList() {
-    return [this.characterEditForm.first_mes, ...this.characterEditForm.alternate_greetings];
+    return (this.characterEditForm?.greetings || []).map(entry => String(entry?.text ?? ''));
   },
   selectedGreetingText: {
     get() {
-      return this.characterGreetingList[this.characterGreetingIndex] ?? '';
+      const entry = this.characterEditForm?.greetings?.[this.characterGreetingIndex];
+      return String(entry?.text ?? '');
     },
     set(value) {
-      if (this.characterGreetingIndex === 0) {
-        this.characterEditForm.first_mes = value;
-        return;
-      }
-      this.characterEditForm.alternate_greetings[this.characterGreetingIndex - 1] = value;
+      const entry = this.characterEditForm?.greetings?.[this.characterGreetingIndex];
+      if (entry) entry.text = value;
     }
+  },
+  selectedGreetingImages() {
+    const entry = this.characterEditForm?.greetings?.[this.characterGreetingIndex];
+    return Array.isArray(entry?.images) ? entry.images : [];
+  },
+  selectedTrailingGreetingImages() {
+    const referenced = referencedAssetUris(this.selectedGreetingText);
+    return this.selectedGreetingImages.filter(image => (
+      !image?.assetUri || !referenced.has(image.assetUri)
+    ));
   },
   greetingPreviewSegments() {
     const name = this.characterEditForm.name || this.selectedCharacter?.name || 'Character';
     const raw = String(this.selectedGreetingText ?? '');
     const characterSpeaker = { id: this.selectedCharacter?.id || '', name };
+    const resolveAssetImage = this.markdownAssetImageResolver(
+      this.selectedGreetingImages,
+      image => this.greetingImageSrc(image),
+      { disabled: !this.greetingCanEditImages(), openControl: false }
+    );
     const tools = new Map();
     for (const tool of this.inlineTools) {
       if (tool && tool.inline === true && typeof tool.name === 'string' && tool.name) tools.set(tool.name, tool);
@@ -1264,7 +1294,7 @@ export const charactersComputed = {
       const renderedParts = [];
       for (const part of segment.parts) {
         if (part?.type === 'text') {
-          const html = this.renderMarkdown(substitute(part.text, name, this.activeUserName));
+          const html = this.renderMarkdown(substitute(part.text, name, this.activeUserName), { resolveAssetImage });
           if (html) renderedParts.push({ type: 'text', html });
           continue;
         }

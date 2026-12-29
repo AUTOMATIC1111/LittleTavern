@@ -3,7 +3,7 @@ import { api as httpApi } from '../http.js';
 import { normalizeAvatarCrop } from '../avatar-crop.js';
 import { collectMessageImages, withGreetingSwipes, withGroupGreetingSwipes } from '../chat-messages.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
-import { createCanonicalGreetingMessage, normalizeGreetings } from '../greetings.js';
+import { createCanonicalGreetingMessage, greetingEntriesFromCard } from '../greetings.js';
 import { withMaterializedInlineMacros } from '../inline-materialize.js';
 import { currentLogprobStoragePolicy, trimLogprobMemory } from '../logprob-storage.js';
 import { takePrefetchedCard, takePrefetchedChat } from '../chat-prefetch.js';
@@ -145,7 +145,7 @@ export async function performStartNewChat(app) {
     app.clearGroupState();
     app.toolResultExpanded = {};
     app.closeSpeakerPortrait();
-    const available = normalizeGreetings(card.first_mes, card.alternate_greetings);
+    const available = greetingEntriesFromCard(card);
     app.draftSpeaker = null;
     app.selectedChat = {
       ...chatCharacterSnapshot(app.selectedCharacter, card.name),
@@ -162,6 +162,7 @@ export async function performStartNewChat(app) {
       : [];
     app.persistedImages = new Map();
     app.serverImages = new Set();
+    if (collectMessageImages(app.messages).size > 0) app.ensureVisionSupport();
     app.remoteImageMetadata = {};
     app.resetGenerationState();
     emitExtensionEvent('chatOpened', {
@@ -234,9 +235,6 @@ export async function performOpenChat(app, chat) {
     app.toolResultExpanded = {};
     app.draftSpeaker = null;
     await app.loadGroupChats(data.header);
-    app.persistedImages = collectMessageImages(app.messages);
-    app.serverImages = new Set(app.persistedImages.keys());
-    if (app.persistedImages.size > 0) app.ensureVisionSupport();
     app.remoteImageMetadata = data.imageMetadata || {};
     app.chatWarnings = data.warnings || [];
     app.resetGenerationState();
@@ -253,6 +251,9 @@ export async function performOpenChat(app, chat) {
         }
       }
     } catch {}
+    app.persistedImages = collectMessageImages(app.messages);
+    app.serverImages = new Set(app.persistedImages.keys());
+    if (app.persistedImages.size > 0) app.ensureVisionSupport();
     const materialized = withMaterializedInlineMacros(app.messages, app.inlineTools);
     if (materialized) app.messages = materialized;
     emitExtensionEvent('chatOpened', {

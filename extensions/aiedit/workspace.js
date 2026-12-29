@@ -17,7 +17,7 @@ export const CARD_FIELDS = [
 
 const TEXT_FILES = new Map(CARD_FIELDS.map(item => [`${TARGET_ROOT}/${item.file}`, item]));
 const SPECIAL_FILES = new Set([`${TARGET_ROOT}/tags.txt`, `${TARGET_ROOT}/lorebook.json`]);
-// Greetings number from 1 in editor order: 1 is first_mes, 2 is alternate_greetings[0]; deleting shifts the rest up.
+// Greetings number from 1 in editor order; deleting shifts the rest up.
 const GREETING_PATTERN = new RegExp(`^${TARGET_ROOT}/greetings/(\\d{1,2})\\.txt$`);
 const GREETING_ZERO = new RegExp(`^${TARGET_ROOT}/greetings/0+\\.txt$`);
 const FIRST_MES_PATH = `${TARGET_ROOT}/first_mes.txt`;
@@ -103,8 +103,12 @@ function numberOrNull(input) {
   return Number.isFinite(number) ? number : null;
 }
 
+function greetingEntries(form) {
+  return Array.isArray(form?.greetings) ? form.greetings : [];
+}
+
 function greetingList(form) {
-  return [form?.first_mes ?? '', ...(Array.isArray(form?.alternate_greetings) ? form.alternate_greetings : [])];
+  return greetingEntries(form).map(entry => String(entry?.text ?? ''));
 }
 
 export function normalizeLorebookDraft(value) {
@@ -321,17 +325,20 @@ export function writeFile(state, path, content) {
     return;
   }
   const index = greetingIndex(path);
-  const list = greetingList(state.form);
-  if (index > list.length + 1) {
-    throw new Error(`Write ${greetingPath(list.length + 1)} next to keep greetings in order`);
+  const entries = greetingEntries(state.form);
+  if (index > entries.length + 1) {
+    throw new Error(`Write ${greetingPath(entries.length + 1)} next to keep greetings in order`);
   }
-  if (index === 1) {
-    state.form.first_mes = text;
+  if (index === entries.length + 1) {
+    const next = entries.map(entry => ({ ...entry }));
+    next.push({ text, images: [] });
+    state.form.greetings = next;
     return;
   }
-  if (!Array.isArray(state.form.alternate_greetings)) state.form.alternate_greetings = [];
-  if (index === list.length + 1) state.form.alternate_greetings.push(text);
-  else state.form.alternate_greetings[index - 2] = text;
+  if (!Array.isArray(state.form.greetings)) return;
+  const next = entries.map(entry => ({ ...entry }));
+  next[index - 1] = { ...next[index - 1], text };
+  state.form.greetings = next;
 }
 
 export function replaceInFile(state, path, find, replace, all = false) {

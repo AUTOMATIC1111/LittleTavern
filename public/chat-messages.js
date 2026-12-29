@@ -1,5 +1,5 @@
 import { toRaw } from 'vue';
-import { createGreetingSwipe, nextGreetingSwipeId, normalizeGreetingSpeaker, normalizeGreetings } from './greetings.js';
+import { createGreetingSwipe, greetingEntriesFromCard, matchGreetingTexts, nextGreetingSwipeId, normalizeGreetingSpeaker, sameGreetingImageList } from './greetings.js';
 import { activeSwipeOf, swipeRawText } from './message-view.js';
 import { isPlainObject } from './primitives.js';
 import { createMessage, createSwipe, createTextSegment, isCanonicalMessage } from './message-schema.js';
@@ -407,13 +407,14 @@ export function mergeTimings(current, next) {
   return result;
 }
 
-function canonicalGreetingSwipe(message, text, speaker, id, createdAt, inlineTools = null) {
+function canonicalGreetingSwipe(message, text, speaker, id, createdAt, inlineTools = null, images = undefined) {
   const normalizedSpeaker = normalizeGreetingSpeaker(speaker, activeSwipeOf(message)?.speaker || (message.name ? { name: message.name } : null));
   return createGreetingSwipe(text, {
     id,
     speaker: normalizedSpeaker,
     createdAt: createdAt || message.createdAt,
     segmentId: `${id}_seg_1`,
+    images,
     ...(inlineTools ? { inlineTools } : {})
   });
 }
@@ -432,20 +433,33 @@ export function withGreetingSwipes(messages, card, options = {}) {
   if (messages.length !== 1) return null;
   const message = messages[0];
   if (!isPlainGreetingMessage(message)) return null;
-  const available = normalizeGreetings(card?.first_mes, card?.alternate_greetings);
+  const available = greetingEntriesFromCard(card);
   if (!available.length) return null;
   const existing = message.swipes.map(swipeRawText);
-  let added = false;
-  const nextSwipes = [...message.swipes];
+  const { pairs, unmatchedPrevious } = matchGreetingTexts(available.map(greeting => greeting.text), existing);
+  const greetingBySwipe = new Map(pairs.map(pair => [pair.next, pair.previous]));
+  let changed = false;
+  const nextSwipes = message.swipes.map((swipe, index) => {
+    const greetingIndex = greetingBySwipe.get(index);
+    if (greetingIndex === undefined) return swipe;
+    const greeting = available[greetingIndex];
+    if (greeting.images.length === 0 || Array.isArray(swipe.images)) return swipe;
+    changed = true;
+    return createSwipe({ ...swipe, images: greeting.images });
+  });
   const usedIds = new Set(nextSwipes.map(swipe => swipe.id));
-  for (const greeting of available) {
-    if (existing.includes(greeting)) continue;
+  for (const greetingIndex of unmatchedPrevious) {
+    const greeting = available[greetingIndex];
+    const represented = nextSwipes.some(swipe => (
+      swipeRawText(swipe) === greeting.text
+      && sameGreetingImageList(swipe.images, greeting.images)
+    ));
+    if (represented) continue;
     const id = nextGreetingSwipeId(usedIds, 'sw_greeting', nextSwipes.length + 1);
-    nextSwipes.push(canonicalGreetingSwipe(message, greeting, null, id, message.createdAt, options.inlineTools));
-    existing.push(greeting);
-    added = true;
+    nextSwipes.push(canonicalGreetingSwipe(message, greeting.text, null, id, message.createdAt, options.inlineTools, greeting.images));
+    changed = true;
   }
-  if (!added) return null;
+  if (!changed) return null;
   return [{ ...message, swipes: nextSwipes }];
 }
 

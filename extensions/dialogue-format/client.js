@@ -96,31 +96,27 @@ export function createComponent() {
       },
       applyGreeting(index, transform) {
         if (!Number.isInteger(index) || index < 0) return;
-        if (index === 0) {
-          const current = String(this.form.first_mes ?? '');
-          const next = transform(current);
-          if (next !== current) this.form.first_mes = next;
-          return;
-        }
-        if (!Array.isArray(this.form.alternate_greetings)) return;
-        const offset = index - 1;
-        if (offset >= this.form.alternate_greetings.length) return;
-        const alternates = this.form.alternate_greetings.map(item => String(item ?? ''));
-        const next = transform(alternates[offset]);
-        if (next === alternates[offset]) return;
-        alternates[offset] = next;
-        this.form.alternate_greetings = alternates;
+        if (!Array.isArray(this.form.greetings)) return;
+        if (index >= this.form.greetings.length) return;
+        const next = this.form.greetings.map(entry => ({ ...entry }));
+        const current = String(next[index]?.text ?? '');
+        const updated = transform(current);
+        if (updated === current) return;
+        next[index] = { ...next[index], text: updated };
+        this.form.greetings = next;
       },
       applyAllGreetings(transform) {
-        const first = String(this.form.first_mes ?? '');
-        const nextFirst = transform(first);
-        if (nextFirst !== first) this.form.first_mes = nextFirst;
-        if (!Array.isArray(this.form.alternate_greetings)) return;
-        const alternates = this.form.alternate_greetings.map(item => String(item ?? ''));
-        const nextAlternates = alternates.map(transform);
-        if (nextAlternates.some((item, index) => item !== alternates[index])) {
-          this.form.alternate_greetings = nextAlternates;
-        }
+        if (!Array.isArray(this.form.greetings)) return;
+        const entries = this.form.greetings;
+        let changed = false;
+        const next = entries.map(entry => {
+          const current = String(entry?.text ?? '');
+          const updated = transform(current);
+          if (updated === current) return entry;
+          changed = true;
+          return { ...entry, text: updated };
+        });
+        if (changed) this.form.greetings = next;
       },
       convertExamplesField(options) {
         this.applyExamplesField(text => convertExampleText(text, {

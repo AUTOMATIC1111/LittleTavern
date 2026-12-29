@@ -2,8 +2,10 @@ import { api as httpApi } from '../http.js';
 import { AVATAR_CROP_CENTER, AVATAR_CROP_ZOOM_MIN, avatarCoverScale, avatarCropImageStyle, avatarCropStyle, focusAvatarCrop, mapAvatarCrop, normalizeAvatarCrop, zoomAvatarCrop } from '../avatar-crop.js';
 import { addMessageImage, base64ToBlob, collectMessageImages, messageImageRecords, removeMessageImageRecord, setMessageImageFlag } from '../chat-messages.js';
 import { openImageTab } from '../components/image-tab.js';
-import { activeSwipeOf } from '../message-view.js';
+import { activeSwipeOf, swipeRawText } from '../message-view.js';
 import { imageIdsInRounds } from '../image-references.js';
+import { assetUriFileName, createGreetingAssetUri, formatAssetImageMarkdown, isCanonicalAssetUri, referencedAssetUris } from '../asset-uri.js';
+import { cloneCharacterGreetings } from '../forms.js';
 import { runExclusiveChatAction } from './session-lock.js';
 
 const imageMemory = new Map();
@@ -18,6 +20,45 @@ function releaseComposerImage(entry) {
   if (!entry?.previewUrl) return;
   URL.revokeObjectURL(entry.previewUrl);
   entry.previewUrl = '';
+}
+
+function usedAssetUris(entries) {
+  const used = new Set();
+  for (const entry of entries) {
+    for (const record of Array.isArray(entry?.images) ? entry.images : []) {
+      if (typeof record?.assetUri === 'string' && record.assetUri) used.add(record.assetUri);
+    }
+  }
+  return used;
+}
+
+function acceptImageFiles(files, currentCount, targetLabel, showToast) {
+  const list = Array.from(files || []).filter(file => file && typeof file.name === 'string');
+  if (list.length === 0) return [];
+  const images = list.filter(file => IMAGE_FILE_TYPES.has(file.type));
+  if (images.length === 0) {
+    showToast({ type: 'error', title: 'Unsupported file', message: 'Attach a PNG, JPEG, or WebP image.' });
+    return [];
+  }
+  const free = MAX_COMPOSER_IMAGES - currentCount;
+  if (free <= 0) {
+    showToast({ type: 'error', title: 'Too many images', message: `A ${targetLabel} can hold up to ${MAX_COMPOSER_IMAGES} images.` });
+    return [];
+  }
+  const accepted = [];
+  for (const file of images) {
+    if (accepted.length >= free) break;
+    if (file.size > MAX_COMPOSER_IMAGE_BYTES) {
+      showToast({ type: 'error', title: 'Image too large', message: 'Images must be 32 MB or smaller.' });
+      continue;
+    }
+    accepted.push(file);
+  }
+  if (accepted.length === 0) return [];
+  if (images.length > accepted.length) {
+    showToast({ type: 'info', title: 'Some images were not attached', message: `A ${targetLabel} can hold up to ${MAX_COMPOSER_IMAGES} images of 32 MB or less.` });
+  }
+  return accepted;
 }
 
 function chatImageUrl(characterId, imagePath) {
@@ -150,31 +191,8 @@ export const imagesMethods = {
   },
   addComposerImages(files) {
     if (!this.composerCanAttach()) return;
-    const list = Array.from(files || []).filter(file => file && typeof file.name === 'string');
-    if (list.length === 0) return;
-    const images = list.filter(file => IMAGE_FILE_TYPES.has(file.type));
-    if (images.length === 0) {
-      this.showToast({ type: 'error', title: 'Unsupported file', message: 'Attach a PNG, JPEG, or WebP image.' });
-      return;
-    }
-    const free = MAX_COMPOSER_IMAGES - this.draftImages.length;
-    if (free <= 0) {
-      this.showToast({ type: 'error', title: 'Too many images', message: `A message can hold up to ${MAX_COMPOSER_IMAGES} images.` });
-      return;
-    }
-    const accepted = [];
-    for (const file of images) {
-      if (accepted.length >= free) break;
-      if (file.size > MAX_COMPOSER_IMAGE_BYTES) {
-        this.showToast({ type: 'error', title: 'Image too large', message: 'Images must be 32 MB or smaller.' });
-        continue;
-      }
-      accepted.push(file);
-    }
+    const accepted = acceptImageFiles(files, this.draftImages.length, 'message', options => this.showToast(options));
     if (accepted.length === 0) return;
-    if (images.length > accepted.length) {
-      this.showToast({ type: 'info', title: 'Some images were not attached', message: `A message can hold up to ${MAX_COMPOSER_IMAGES} images of 32 MB or less.` });
-    }
     for (const file of accepted) {
       this.draftImages.push({
         key: `composer-image-${++composerImageKey}`,
@@ -186,6 +204,145 @@ export const imagesMethods = {
         record: null
       });
     }
+  },
+  greetingCanEditImages() {
+    return Boolean(this.selectedCharacter && !this.selectedCharacter.deleted
+      && !this.extensionBusy && !this.characterEditSaving && !this.characterEditLoading);
+  },
+  triggerGreetingImageUpload() {
+    if (!this.greetingCanEditImages()) return;
+    this.$refs.greetingImageInput?.click();
+  },
+  onGreetingImageInput(event) {
+    const input = event.target;
+    const files = input?.files ? Array.from(input.files) : [];
+    if (input) input.value = '';
+    this.addGreetingImages(files);
+  },
+  addGreetingImages(files) {
+    if (!this.greetingCanEditImages()) return;
+    const entries = cloneCharacterGreetings(this.characterEditForm.greetings);
+    const greetingIndex = Math.max(0, Math.min(this.characterGreetingIndex, entries.length - 1));
+    const entry = entries[greetingIndex];
+    if (!entry) return;
+    const current = Array.isArray(entry.images) ? entry.images : [];
+    const accepted = acceptImageFiles(files, current.length, 'greeting', options => this.showToast(options));
+    if (accepted.length === 0) return;
+    const usedUris = usedAssetUris(entries);
+    for (const file of accepted) {
+      const id = this.greetingImageStaging.stage(file);
+      const assetUri = createGreetingAssetUri(file.name, usedUris, file.type);
+      usedUris.add(assetUri);
+      current.push({ id, mime: file.type || 'image/png', modelVisible: true, assetUri });
+    }
+    entry.images = current;
+    this.characterEditForm.greetings = entries;
+    this.ensureVisionSupport();
+  },
+  inlineGreetingImage(index, imageId) {
+    if (!this.greetingCanEditImages()) return;
+    if (!Number.isInteger(index) || index !== this.characterGreetingIndex) return;
+    const entry = this.characterEditForm.greetings?.[index];
+    const list = Array.isArray(entry?.images) ? entry.images : null;
+    if (!list) return;
+    const target = list.find(record => record.id === imageId);
+    if (!target) return;
+    let assetUri = target.assetUri;
+    if (!isCanonicalAssetUri(assetUri)) {
+      const entries = cloneCharacterGreetings(this.characterEditForm.greetings);
+      const copied = entries[index]?.images?.find(record => record.id === imageId);
+      if (!copied) return;
+      const sourceName = assetUriFileName(assetUri) || String(copied.path || '').split('/').pop() || 'image.png';
+      const usedUris = usedAssetUris(entries);
+      assetUri = createGreetingAssetUri(sourceName, usedUris, copied.mime || 'image/png');
+      copied.assetUri = assetUri;
+      this.characterEditForm.greetings = entries;
+    }
+    const raw = String(this.selectedGreetingText ?? '');
+    const input = this.$refs.greetingEditInput;
+    const editing = this.characterGreetingEditing && input && Number.isInteger(input.selectionStart);
+    const start = editing ? input.selectionStart : raw.length;
+    const end = editing && Number.isInteger(input.selectionEnd) ? input.selectionEnd : start;
+    const marker = formatAssetImageMarkdown(assetUri);
+    const before = raw.slice(0, start);
+    const after = raw.slice(end);
+    const prefix = before && !before.endsWith('\n') ? '\n\n' : '';
+    const suffix = after && !after.startsWith('\n') ? '\n\n' : '';
+    const inserted = `${prefix}${marker}${suffix}`;
+    this.selectedGreetingText = `${before}${inserted}${after}`;
+    if (editing) {
+      const caret = start + inserted.length;
+      this.$nextTick(() => {
+        const field = this.$refs.greetingEditInput;
+        if (!field) return;
+        field.focus?.();
+        field.setSelectionRange?.(caret, caret);
+      });
+    }
+  },
+  removeGreetingImage(index, imageId) {
+    if (!this.greetingCanEditImages()) return;
+    const entries = cloneCharacterGreetings(this.characterEditForm.greetings);
+    const entry = entries[index];
+    const list = Array.isArray(entry?.images) ? entry.images : null;
+    if (!list || !list.some(record => record.id === imageId)) return;
+    entry.images = list.filter(record => record.id !== imageId);
+    this.characterEditForm.greetings = entries;
+    this.greetingImageStaging.release([imageId]);
+  },
+  setGreetingImageFlag(index, imageId, flag) {
+    if (!this.greetingCanEditImages()) return;
+    const entries = cloneCharacterGreetings(this.characterEditForm.greetings);
+    const entry = entries[index];
+    const list = Array.isArray(entry?.images) ? entry.images : null;
+    if (!list) return;
+    let changed = false;
+    const next = list.map(record => {
+      if (record.id !== imageId) return record;
+      changed = true;
+      const updated = { ...record };
+      if (updated[flag]) delete updated[flag];
+      else updated[flag] = true;
+      return updated;
+    });
+    if (!changed) return;
+    entry.images = next;
+    this.characterEditForm.greetings = entries;
+  },
+  toggleGreetingImageFullsize(index, imageId) {
+    this.setGreetingImageFlag(index, imageId, 'fullsize');
+  },
+  toggleGreetingImageModelVisible(index, imageId) {
+    if (!this.visionSupported) return;
+    this.setGreetingImageFlag(index, imageId, 'modelVisible');
+  },
+  greetingImageSrc(image) {
+    return this.greetingImageStaging.previewUrl(image?.id)
+      || chatImageUrl(this.selectedCharacter?.id, image?.path);
+  },
+  openGreetingImage(image) {
+    const src = this.greetingImageSrc(image);
+    if (!src) return;
+    this.imageDialogSrc = src;
+    this.imageDialogAlt = 'Greeting image';
+    this.imageDialogOpen = true;
+  },
+  async prepareGreetingImagesForSave(characterId) {
+    const entries = Array.isArray(this.characterEditForm.greetings) ? this.characterEditForm.greetings : [];
+    const lists = entries.map(entry => (Array.isArray(entry?.images) ? entry.images : []));
+    const save = await this.greetingImageStaging.prepareForSave(lists, characterId);
+    return {
+      lists: save.lists,
+      rollback: save.rollback,
+      commit: () => {
+        save.commit();
+        const next = cloneCharacterGreetings(this.characterEditForm.greetings);
+        next.forEach((entry, index) => {
+          entry.images = (save.lists[index] || []).map(image => ({ ...image }));
+        });
+        this.characterEditForm.greetings = next;
+      }
+    };
   },
   removeComposerImage(index) {
     const entry = this.draftImages[index];
@@ -468,9 +625,14 @@ export const imagesMethods = {
   },
   messageBottomImages(message) {
     const records = messageImageRecords(message);
-    const referenced = imageIdsInRounds(activeSwipeOf(message)?.rounds);
+    const swipe = activeSwipeOf(message);
+    const referenced = imageIdsInRounds(swipe?.rounds);
+    const inlineAssetUris = referencedAssetUris(swipeRawText(swipe));
     const attachments = new Set((Array.isArray(message?.attachments?.images) ? message.attachments.images : []).map(image => image.id));
-    return records.filter(image => attachments.has(image.id) || !referenced.has(image.id));
+    return records.filter(image => (
+      !(image?.assetUri && inlineAssetUris.has(image.assetUri))
+      && (attachments.has(image.id) || !referenced.has(image.id))
+    ));
   },
   streamingImageSrc(image) {
     if (typeof image?.base64 === 'string' && image.base64) {

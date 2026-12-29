@@ -116,12 +116,21 @@
   object-fit: cover;
 }
 
-.message-image-remove,
-.message-image-fullsize,
-.message-image-model {
+.message-image-actions {
   position: absolute;
   top: 6px;
+  right: 6px;
   z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.message-image-remove,
+.message-image-fullsize,
+.message-image-model,
+.message-image-inline {
   display: grid;
   place-items: center;
   width: 26px;
@@ -139,16 +148,25 @@
   transition: opacity 120ms ease, color 120ms ease;
 }
 
-.message-image-remove {
-  right: 6px;
-}
-
-.message-image-fullsize {
-  right: 38px;
+.message-image-inline {
+  position: absolute;
+  top: auto;
+  bottom: 6px;
+  left: 6px;
+  z-index: 2;
+  width: auto;
+  height: 24px;
+  padding: 0 0.45rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .message-image-model {
+  position: absolute;
+  top: 6px;
   left: 6px;
+  z-index: 2;
 }
 
 .message-image:hover .message-image-remove,
@@ -157,6 +175,8 @@
 .message-image:focus-within .message-image-fullsize,
 .message-image:hover .message-image-model,
 .message-image:focus-within .message-image-model,
+.message-image:hover .message-image-inline,
+.message-image:focus-within .message-image-inline,
 .message-image-fullsize.active,
 .message-image-model.active {
   opacity: 1;
@@ -195,13 +215,18 @@
   color: var(--danger);
 }
 
+.message-image-inline:hover {
+  color: var(--accent-strong);
+}
+
 .message-image-fullsize:hover,
 .message-image-fullsize.active {
   color: var(--accent-strong);
 }
 
 .message-image-remove:disabled,
-.message-image-fullsize:disabled {
+.message-image-fullsize:disabled,
+.message-image-inline:disabled {
   color: var(--text);
   cursor: default;
 }
@@ -216,7 +241,9 @@
 .message-image:hover .message-image-fullsize:disabled,
 .message-image:focus-within .message-image-fullsize:disabled,
 .message-image:hover .message-image-model:disabled,
-.message-image:focus-within .message-image-model:disabled {
+.message-image:focus-within .message-image-model:disabled,
+.message-image:hover .message-image-inline:disabled,
+.message-image:focus-within .message-image-inline:disabled {
   opacity: var(--dim-control);
 }
 
@@ -234,6 +261,41 @@
 .message-image.fullsize img {
   max-width: 100%;
   max-height: none;
+}
+
+.markdown-asset-image-wrap {
+  display: inline-block;
+  max-width: min(360px, 100%);
+  margin: 0.4em 0;
+  vertical-align: top;
+}
+
+.markdown-asset-image-wrap .markdown-asset-image {
+  width: 100%;
+  max-width: 100%;
+  max-height: 320px;
+  margin: 0;
+  object-fit: cover;
+}
+
+.markdown-asset-image-wrap.fullsize {
+  max-width: 100%;
+}
+
+.markdown-asset-image-wrap.fullsize .markdown-asset-image {
+  width: auto;
+  max-width: 100%;
+  max-height: none;
+  object-fit: contain;
+}
+
+.markdown-asset-missing {
+  display: inline-block;
+  padding: 0.1rem 0.35rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .image-dialog-backdrop {

@@ -217,6 +217,48 @@ test('moves greeting variants into swipes', () => {
   assert.equal(withGreetingSwipes([message], { first_mes: 'First.' }), null);
 });
 
+test('materializes greeting images from the card onto greeting swipes', () => {
+  const image = imageFixture({ id: 'img_greeting', path: '/images/img_greeting.png', modelVisible: true, fullsize: true });
+  const message = createCanonicalGreetingMessage('Iris', ['First.']);
+  const migrated = withGreetingSwipes([message], { first_mes: 'First.', greeting_images: [[image]] });
+  const swipe = activeSwipeOf(migrated[0]);
+  assert.equal(swipe.images.length, 1);
+  assert.equal(swipe.images[0].id, image.id);
+  assert.equal(swipe.images[0].modelVisible, true);
+  assert.equal(swipe.images[0].fullsize, true);
+
+  const created = createCanonicalGreetingMessage('Iris', [{ text: 'First.', images: [image] }]);
+  assert.deepEqual(activeSwipeOf(created).images.map(item => item.id), [image.id]);
+  assert.deepEqual(messageInvariantErrors(created), []);
+});
+
+test('maps duplicate greeting texts to their own images', () => {
+  const first = imageFixture({ id: 'img_greeting_a', path: '/images/img_greeting_a.png', modelVisible: true });
+  const second = imageFixture({ id: 'img_greeting_b', path: '/images/img_greeting_b.png', modelVisible: true });
+  const message = createCanonicalGreetingMessage('Iris', ['Hello.', 'Hello.']);
+  const migrated = withGreetingSwipes([message], {
+    first_mes: 'Hello.',
+    alternate_greetings: ['Hello.'],
+    greeting_images: [[first], [second]]
+  });
+  const swipes = migrated[0].swipes;
+  assert.deepEqual(swipes[0].images.map(item => item.id), [first.id]);
+  assert.deepEqual(swipes[1].images.map(item => item.id), [second.id]);
+});
+
+test('adds duplicate greeting texts with distinct images as separate swipes', () => {
+  const first = imageFixture({ id: 'img_greeting_a', path: '/images/img_greeting_a.png', modelVisible: true });
+  const second = imageFixture({ id: 'img_greeting_b', path: '/images/img_greeting_b.png', modelVisible: true });
+  const message = createCanonicalGreetingMessage('Iris', ['']);
+  const migrated = withGreetingSwipes([message], {
+    first_mes: '',
+    alternate_greetings: [''],
+    greeting_images: [[first], [second]]
+  });
+  assert.equal(migrated[0].swipes.length, 2);
+  assert.deepEqual(migrated[0].swipes.map(swipe => swipe.images?.map(item => item.id) || []), [[first.id], [second.id]]);
+});
+
 test('merges group greeting swipes only when they add or change swipes', () => {
   const groups = [
     { speaker: { id: 'alice', name: 'Alice' }, greetings: ['One.'] },

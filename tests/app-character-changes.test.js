@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAppHarness } from './support/app-harness.js';
-import { characterFormFromCard } from '../public/forms.js';
+import { characterFormFromCard, cloneCharacterGreetings } from '../public/forms.js';
 
 function loadEditor(app, card) {
   const form = characterFormFromCard(card);
-  app.characterEditOriginal = { ...form, alternate_greetings: [...form.alternate_greetings], persona_fields: [...form.persona_fields] };
-  app.characterEditForm = { ...form, alternate_greetings: [...form.alternate_greetings], persona_fields: [...form.persona_fields] };
+  app.characterEditOriginal = { ...form, greetings: cloneCharacterGreetings(form.greetings), persona_fields: [...form.persona_fields] };
+  app.characterEditForm = { ...form, greetings: cloneCharacterGreetings(form.greetings), persona_fields: [...form.persona_fields] };
   app.characterLorebook = null;
   app.characterLorebookOriginal = null;
   app.avatarPendingFile = null;
@@ -64,13 +64,17 @@ test('reverts structural changes and the avatar', async () => {
   const harness = createAppHarness({ mount: false });
   try {
     loadEditor(harness.app, { name: 'Iris', first_mes: 'Hello.', alternate_greetings: ['Second.'] });
-    harness.app.characterEditForm.alternate_greetings = ['Inserted.', 'Second.'];
+    harness.app.characterEditForm.greetings = [
+      { text: 'Hello.', images: [] },
+      { text: 'Inserted.', images: [] },
+      { text: 'Second.', images: [] }
+    ];
     harness.app.avatarRemovePending = true;
 
     const greeting = harness.app.characterChanges.find(item => item.key === 'greeting-added:1');
     assert.equal(greeting.note, 'Added');
     harness.app.revertCharacterChange(greeting.key);
-    assert.deepEqual(harness.app.characterEditForm.alternate_greetings, ['Second.']);
+    assert.deepEqual(harness.app.characterGreetingList, ['Hello.', 'Second.']);
 
     const avatar = harness.app.characterChanges.find(item => item.key === 'avatar');
     harness.app.revertCharacterChange(avatar.key);

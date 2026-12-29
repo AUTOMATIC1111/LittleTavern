@@ -1,4 +1,5 @@
 import { normalizeAvatarCrop, sameAvatarCrop } from './avatar-crop.js';
+import { matchGreetingTexts, sameGreetingImageList } from './greetings.js';
 
 const TEXT_FIELDS = [
   { field: 'description', label: 'Description', section: 'Main' },
@@ -230,31 +231,25 @@ function structuralGroup(key, label, section, lines, revert, note = '') {
   return { key, label, section, lines, revert, note };
 }
 
-function greetingList(source) {
-  return [
-    String(source?.first_mes ?? ''),
-    ...(Array.isArray(source?.alternate_greetings) ? source.alternate_greetings.map(value => String(value ?? '')) : [])
-  ];
+function greetingEntries(source) {
+  return Array.isArray(source?.greetings) ? source.greetings : [];
 }
 
-function writeGreetings(form, list) {
-  form.first_mes = list[0] ?? '';
-  form.alternate_greetings = list.slice(1);
+function greetingList(source) {
+  return greetingEntries(source).map(entry => String(entry?.text ?? ''));
+}
+
+function greetingImagesOf(source) {
+  return greetingEntries(source).map(entry => cloneValue(Array.isArray(entry?.images) ? entry.images : []));
 }
 
 function greetingText(form, index) {
-  if (index === 0) return String(form.first_mes ?? '');
-  return String(form.alternate_greetings?.[index - 1] ?? '');
+  return String(greetingEntries(form)[index]?.text ?? '');
 }
 
 function setGreetingText(form, index, value) {
-  if (index === 0) {
-    form.first_mes = value;
-    return;
-  }
-  if (Array.isArray(form.alternate_greetings) && index - 1 < form.alternate_greetings.length) {
-    form.alternate_greetings[index - 1] = value;
-  }
+  const entry = greetingEntries(form)[index];
+  if (entry) entry.text = value;
 }
 
 function previewLines(text, type) {
@@ -265,6 +260,7 @@ function previewLines(text, type) {
 function greetingGroups(form, original) {
   const before = greetingList(original);
   const after = greetingList(form);
+  const beforeImages = greetingImagesOf(original);
   if (arraysEqual(before, after)) return [];
   const beforeSorted = [...before].sort();
   const afterSorted = [...after].sort();
@@ -311,7 +307,8 @@ function greetingGroups(form, original) {
           type: 'greeting-remove',
           index: afterIndex + paired,
           earlierRemoved: before.slice(beforeIndex + paired, leftIndex),
-          text: before[leftIndex]
+          text: before[leftIndex],
+          images: beforeImages[leftIndex] || []
         },
         'Removed'
       ));
@@ -339,6 +336,122 @@ function greetingGroups(form, original) {
   }
   flush(before.length, after.length);
   return groups;
+}
+
+function greetingTextSimilarity(left, right) {
+  const first = String(left ?? '');
+  const second = String(right ?? '');
+  if (first === second) return 1;
+  const limit = Math.min(first.length, second.length);
+  if (limit === 0) return 0;
+  let prefix = 0;
+  while (prefix < limit && first[prefix] === second[prefix]) prefix += 1;
+  let suffix = 0;
+  while (
+    suffix < limit - prefix
+    && first[first.length - 1 - suffix] === second[second.length - 1 - suffix]
+  ) {
+    suffix += 1;
+  }
+  return (prefix + suffix) / Math.max(first.length, second.length);
+}
+
+function greetingAlignment(before, after) {
+  const { pairs, unmatchedPrevious, unmatchedNext } = matchGreetingTexts(
+    before.map(entry => String(entry?.text ?? '')),
+    after.map(entry => String(entry?.text ?? ''))
+  );
+  const aligned = pairs.map(pair => ({ before: pair.previous, after: pair.next }));
+  const candidates = [];
+  for (const beforeIndex of unmatchedPrevious) {
+    for (const afterIndex of unmatchedNext) {
+      const left = before[beforeIndex];
+      const right = after[afterIndex];
+      candidates.push({
+        before: beforeIndex,
+        after: afterIndex,
+        similarity: greetingTextSimilarity(left?.text, right?.text),
+        imagesMatch: sameGreetingImageList(left?.images, right?.images),
+        distance: Math.abs(beforeIndex - afterIndex)
+      });
+    }
+  }
+  candidates.sort((left, right) => (
+    right.similarity - left.similarity
+    || Number(right.imagesMatch) - Number(left.imagesMatch)
+    || left.distance - right.distance
+    || left.before - right.before
+    || left.after - right.after
+  ));
+  const usedBefore = new Set();
+  const usedAfter = new Set();
+  for (const candidate of candidates) {
+    if (usedBefore.has(candidate.before) || usedAfter.has(candidate.after)) continue;
+    usedBefore.add(candidate.before);
+    usedAfter.add(candidate.after);
+    aligned.push({ before: candidate.before, after: candidate.after });
+  }
+  return {
+    pairs: aligned,
+    added: unmatchedNext.filter(index => !usedAfter.has(index))
+  };
+}
+
+function greetingImageSummary(images) {
+  const count = images.length;
+  const noun = `${count} image${count === 1 ? '' : 's'}`;
+  const fullsize = images.filter(image => image?.fullsize === true).length;
+  const hidden = images.filter(image => image?.modelVisible !== true).length;
+  const flags = [];
+  if (fullsize > 0) flags.push(`${fullsize} full size`);
+  if (hidden > 0) flags.push(`${hidden} hidden from model`);
+  return flags.length > 0 ? `${noun} (${flags.join(', ')})` : noun;
+}
+
+function greetingImageGroup(form, original) {
+  const beforeTexts = greetingList(original);
+  const afterTexts = greetingList(form);
+  const before = greetingImagesOf(original);
+  const after = greetingImagesOf(form);
+  const { pairs, added } = greetingAlignment(
+    beforeTexts.map((text, index) => ({ text, images: before[index] })),
+    afterTexts.map((text, index) => ({ text, images: after[index] }))
+  );
+  const changes = new Map();
+  for (const pair of pairs) {
+    const left = before[pair.before] || [];
+    const right = after[pair.after] || [];
+    if (sameGreetingImageList(left, right)) continue;
+    changes.set(pair.after, { left, right });
+  }
+  for (const index of added) {
+    const right = after[index] || [];
+    if (right.length === 0) continue;
+    changes.set(index, { left: [], right });
+  }
+  if (changes.size === 0) return null;
+  const lines = [];
+  const targets = [];
+  for (const index of [...changes.keys()].sort((left, right) => left - right)) {
+    const { left, right } = changes.get(index);
+    const leftText = `Greeting ${index + 1}: ${greetingImageSummary(left)}`;
+    const rightText = `Greeting ${index + 1}: ${greetingImageSummary(right)}`;
+    if (leftText === rightText) {
+      lines.push({ type: 'add', text: `Greeting ${index + 1}: image references changed` });
+    } else {
+      lines.push({ type: 'del', text: leftText });
+      lines.push({ type: 'add', text: rightText });
+    }
+    targets.push({ index, images: cloneValue(left) });
+  }
+  return structuralGroup(
+    'greeting-images',
+    'Greeting images',
+    'Greetings',
+    lines,
+    { type: 'greeting-images', targets },
+    'Greeting images or flags changed.'
+  );
 }
 
 function parseTags(value) {
@@ -628,6 +741,8 @@ export function collectCharacterChanges(context) {
   }
 
   groups.push(...greetingGroups(form, original));
+  const greetingImageGroupEntry = greetingImageGroup(form, original);
+  if (greetingImageGroupEntry) groups.push(greetingImageGroupEntry);
   groups.push(...tagGroups(form, original));
   groups.push(...personaFieldGroups(form, original));
   groups.push(...lorebookGroups(context.lorebook, context.lorebookOriginal));
@@ -688,23 +803,39 @@ function revertField(action, context) {
 }
 
 function revertGreeting(action, context) {
-  const list = greetingList(context.form);
+  const entries = greetingEntries(context.form).map(entry => cloneValue(entry));
   if (action.type === 'greeting-add') {
-    if (action.index < 0 || action.index >= list.length) return false;
-    list.splice(action.index, 1);
-    writeGreetings(context.form, list);
+    if (action.index < 0 || action.index >= entries.length) return false;
+    entries.splice(action.index, 1);
+    context.form.greetings = entries;
     return true;
   }
   if (action.type === 'greeting-remove') {
+    const list = entries.map(entry => String(entry?.text ?? ''));
     const base = Number.isInteger(action.index) ? action.index : 0;
     const earlier = Array.isArray(action.earlierRemoved) ? action.earlierRemoved : [];
     const restored = earlier.filter(text => list.includes(text)).length;
-    list.splice(Math.min(base + restored, list.length), 0, action.text);
-    writeGreetings(context.form, list);
+    const index = Math.min(base + restored, entries.length);
+    entries.splice(index, 0, {
+      text: String(action.text ?? ''),
+      images: cloneValue(Array.isArray(action.images) ? action.images : [])
+    });
+    context.form.greetings = entries;
     return true;
   }
   if (action.type === 'greetings-order') {
-    writeGreetings(context.form, greetingList(context.original));
+    const originalEntries = greetingEntries(context.original);
+    const originalList = originalEntries.map(entry => String(entry?.text ?? ''));
+    const currentList = entries.map(entry => String(entry?.text ?? ''));
+    const { pairs } = matchGreetingTexts(originalList, currentList);
+    const reordered = originalEntries.map(entry => cloneValue(entry));
+    for (const pair of pairs) {
+      reordered[pair.previous] = {
+        ...cloneValue(entries[pair.next] || {}),
+        text: originalList[pair.previous]
+      };
+    }
+    context.form.greetings = reordered;
     return true;
   }
   return false;
@@ -821,6 +952,19 @@ export function revertCharacterChange(group, hunk, context) {
   }
   if (action.type === 'greeting-add' || action.type === 'greeting-remove' || action.type === 'greetings-order') {
     return revertGreeting(action, context);
+  }
+  if (action.type === 'greeting-images') {
+    const entries = greetingEntries(context.form).map(entry => cloneValue(entry));
+    for (const target of Array.isArray(action.targets) ? action.targets : []) {
+      const index = target?.index;
+      if (!Number.isInteger(index) || index < 0 || index >= entries.length) continue;
+      entries[index] = {
+        ...entries[index],
+        images: cloneValue(Array.isArray(target.images) ? target.images : [])
+      };
+    }
+    context.form.greetings = entries;
+    return true;
   }
   if (action.type === 'tag-add' || action.type === 'tag-remove') return revertTag(action, context);
   if (action.type === 'persona-field-add' || action.type === 'persona-field-remove') return revertPersonaField(action, context);

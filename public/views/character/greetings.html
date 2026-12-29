@@ -26,7 +26,7 @@
     </template>
   </reorderable-list>
   <div class="greeting-preview">
-    <article class="message">
+    <article class="message" :data-greeting-index="characterGreetingIndex">
       <template v-if="characterGreetingEditing">
         <div class="message-gutter">
           <span class="avatar" :class="{ 'avatar-image': selectedCharacter.hasAvatar }" aria-hidden="true">
@@ -42,6 +42,7 @@
             <button type="button" class="field-count greeting-count" :class="{ 'field-count-refine': characterFieldCountCanRefine('greeting') }" :disabled="!characterFieldCountCanRefine('greeting')" :title="characterFieldCountCanRefine('greeting') ? 'Click for an exact count' : null" @click.prevent.stop="refineCharacterFieldCount('greeting')">{{ characterFieldCount('greeting') }}</button>
           </header>
           <textarea ref="greetingEditInput" v-autosize v-model="selectedGreetingText" rows="2" class="greeting-edit-input" aria-label="Greeting" @blur="stopGreetingEdit"></textarea>
+          <greeting-media v-if="!selectedCharacter.deleted" :images="selectedTrailingGreetingImages" :greeting-index="characterGreetingIndex"></greeting-media>
         </div>
       </template>
       <template v-else>
@@ -75,9 +76,11 @@
               ></component>
               <div v-else-if="part.type === 'text'" class="markdown-content message-body greeting-edit-surface" v-html="part.html" @mousedown.prevent @click="startGreetingEdit($event, segment)"></div>
             </template>
+            <greeting-media v-if="segmentIndex === greetingPreviewSegments.length - 1 && !selectedCharacter.deleted" :images="selectedTrailingGreetingImages" :greeting-index="characterGreetingIndex"></greeting-media>
           </div>
         </template>
       </template>
     </article>
   </div>
+  <input ref="greetingImageInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" multiple @change="onGreetingImageInput">
 </div>

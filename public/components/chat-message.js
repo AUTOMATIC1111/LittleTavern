@@ -145,7 +145,7 @@ export default {
             <template v-if="segment.parts.length">
               <template v-for="(part, partIndex) in segment.parts" :key="partIndex">
                 <div v-if="part.type === 'reasoning' && app.draftReasoningOpen && String(part.text ?? '').trim()" class="reasoning-block">
-                  <div class="markdown-content reasoning-body" v-html="app.renderPartText(part, true)"></div>
+                  <div class="markdown-content reasoning-body" v-html="app.renderPartText(part, true, segment.message)"></div>
                 </div>
                 <div v-else-if="part.type === 'text'" class="markdown-content message-body">
                   <div v-for="(blockHtml, blockIndex) in part.blocks" :key="blockIndex" v-html="blockHtml"></div>
@@ -192,7 +192,7 @@ export default {
                     </div>
                     <div v-if="app.toolResultShown(part, index, partIndex)" class="markdown-content message-tool-result" v-html="app.renderMarkdown(app.toolResultShown(part, index, partIndex))"></div>
                   </div>
-                  <message-images v-if="part.type === 'tool' && app.inlineImages(part, segment.message).length" :images="app.inlineImages(part, segment.message)" :message-index="index"></message-images>
+                  <message-images v-if="part.type === 'tool' && app.inlineImages(part, segment.message).length" :images="app.inlineImages(part, segment.message)" :disabled="app.messageImageActionsDisabled()" :src-for="app.messageImageSrc" :show-model="app.visionSupported" @open="app.openMessageImage(index, $event)" @toggle-fullsize="app.toggleMessageImageFullsize(index, $event.id)" @toggle-model="app.toggleMessageImageModelVisible(index, $event.id)" @remove="app.removeMessageImage(index, $event.id)"></message-images>
                 </template>
               </template>
               <template v-else-if="app.messageParts(segment.message)">
@@ -207,7 +207,7 @@ export default {
                     </div>
                     <div v-if="app.toolResultShown(part, index, partIndex)" class="markdown-content message-tool-result" v-html="app.renderMarkdown(app.toolResultShown(part, index, partIndex))"></div>
                   </div>
-                  <message-images v-if="part.type === 'tool' && app.inlineImages(part, segment.message).length" :images="app.inlineImages(part, segment.message)" :message-index="index"></message-images>
+                  <message-images v-if="part.type === 'tool' && app.inlineImages(part, segment.message).length" :images="app.inlineImages(part, segment.message)" :disabled="app.messageImageActionsDisabled()" :src-for="app.messageImageSrc" :show-model="app.visionSupported" @open="app.openMessageImage(index, $event)" @toggle-fullsize="app.toggleMessageImageFullsize(index, $event.id)" @toggle-model="app.toggleMessageImageModelVisible(index, $event.id)" @remove="app.removeMessageImage(index, $event.id)"></message-images>
                 </template>
               </template>
               <component v-if="app.firstTextPartIndex(segment.message) < 0" :is="app.resolveMessageBody(segment.message, index)" :message="segment.message" :index="index"></component>
@@ -215,9 +215,9 @@ export default {
             <template v-else-if="app.messageParts(segment.message)">
               <template v-for="(part, partIndex) in (segment.parts && segment.parts.length ? segment.parts : app.messageDisplayParts(segment.message))" :key="partIndex">
                 <div v-if="part.type === 'reasoning' && app.isReasoningOpen(index) && String(part.text ?? '').trim()" class="reasoning-block">
-                  <div class="markdown-content reasoning-body" v-html="app.renderPartText(part)"></div>
+                  <div class="markdown-content reasoning-body" v-html="app.renderPartText(part, false, segment.message)"></div>
                 </div>
-                <div v-else-if="part.type === 'text'" class="markdown-content message-body" v-html="app.renderPartText(part)"></div>
+                <div v-else-if="part.type === 'text'" class="markdown-content message-body" v-html="app.renderPartText(part, false, segment.message)"></div>
                 <component v-else-if="part.type === 'tool' && !app.toolPartHidden(part) && app.resolveToolBody(part, segment.message, index)" :is="app.resolveToolBody(part, segment.message, index)" :part="part" :part-index="part.displayIndex ?? partIndex" :message="segment.message" :index="index" :message-number="index"></component>
                 <div v-else-if="part.type === 'tool' && !app.toolPartHidden(part)" class="message-tool" :class="{ 'tool-error': part.error }">
                   <div class="message-tool-head">
@@ -227,7 +227,7 @@ export default {
                   </div>
                   <div v-if="app.toolResultShown(part, index, part.displayIndex ?? partIndex)" class="markdown-content message-tool-result" v-html="app.renderMarkdown(app.toolResultShown(part, index, part.displayIndex ?? partIndex))"></div>
                 </div>
-                <message-images v-if="part.type === 'tool' && app.inlineImages(part, segment.message).length" :images="app.inlineImages(part, segment.message)" :message-index="index"></message-images>
+                <message-images v-if="part.type === 'tool' && app.inlineImages(part, segment.message).length" :images="app.inlineImages(part, segment.message)" :disabled="app.messageImageActionsDisabled()" :src-for="app.messageImageSrc" :show-model="app.visionSupported" @open="app.openMessageImage(index, $event)" @toggle-fullsize="app.toggleMessageImageFullsize(index, $event.id)" @toggle-model="app.toggleMessageImageModelVisible(index, $event.id)" @remove="app.removeMessageImage(index, $event.id)"></message-images>
               </template>
             </template>
             <template v-else>
@@ -239,7 +239,7 @@ export default {
             </template>
           </template>
           <extension-anchor v-if="segment.isLast" name="message.body.after" :message="message" :index="index"></extension-anchor>
-          <message-images v-if="segment.isLast && app.messageBottomImages(message).length" :images="app.messageBottomImages(message)" :message-index="index"></message-images>
+          <message-images v-if="segment.isLast && app.messageBottomImages(message).length" :images="app.messageBottomImages(message)" :disabled="app.messageImageActionsDisabled()" :src-for="app.messageImageSrc" :show-model="app.visionSupported" @open="app.openMessageImage(index, $event)" @toggle-fullsize="app.toggleMessageImageFullsize(index, $event.id)" @toggle-model="app.toggleMessageImageModelVisible(index, $event.id)" @remove="app.removeMessageImage(index, $event.id)"></message-images>
         </div>
       </template>
     </article>

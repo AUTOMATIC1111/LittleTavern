@@ -65,6 +65,9 @@ imagegen.test.js: image generation provider discovery, OpenRouter image requests
 imagegen-status.test.js: client image generation status freshness and forced refresh tests
 imagegen-profile-editor.test.js: shared image generation profile editor field registration, quick path commits, value clamping, selection, and new profile drafts
 character-images.test.js: per-character image storage, serving, restore, deletion, and cleanup tests
+greeting-images.test.js: greeting image storage under the character images directory, card extension flag and asset URI persistence, export stripping of metadata while keeping inline asset markdown, greeting swipe materialization and updates, duplicate blank greeting sync with distinct images, blank greeting images, card reference protection, removal pruning, partial card update normalization, and history chat preservation tests
+app-greeting-images.test.js: staged greeting image add with model and fullsize flags and generated asset URI, upload on character save, save failure rollback retaining staged images, pending cleanup on deletion and partial revert, flag round trips without dirty changes, inline insertion with trailing image filtering, greeting preview inline rendering without the misleading open control, inline action routing for preview pass-through and chat open fullsize and model visibility, disabled action button guards, greeting add delete reorder image alignment, changes tab revert keeping image edits on order revert, and migrated greeting image tracking and vision support on chat open tests
+asset-uri.test.js: embedded asset URI encoding and tolerant segment validation, filename URI collision generation, safe unicode filename truncation, markdown formatting and alt bracket escaping, HTML entity decoding for asset URI lookup and rendering, inline code and backtick and tilde fence reference scanning including parenthesized URIs, parser asset image resolution with open fullsize and model controls, disabled states, optional open control, plain images inside link labels with asset URI wrappers, missing placeholders with fallback labels, and prompt and display projection retention tests
 character-settings.test.js: per-character settings read, save, and serialized update tests
 app-tools.test.js: tool group four-state selection, group and per-tool control toggling, saved per-tool defaults, character overrides, single-tool group limits, and override request tests
 app-extensions.test.js: extension draft comparison, missing draft entries, and revert-to-loaded extension state tests
@@ -94,7 +97,7 @@ app-generation.test.js: headless real and inline tool calls, hidden macro leadin
 app-reference-pick.test.js: headless character-only and reference chat selection through the character and chat sidebars, small-screen sidebar switching, cancellation, and panel restoration tests
 app-character-changes.test.js: headless changes tab grouping, hunk revert, structural revert, avatar crop revert, and tab selection tests
 index-template.test.js: app template tag balance test
-character-changes.test.js: change collection, hunk diffs, changed-word highlighting, greeting alignment, tags, persona fields, lorebook entries, avatar, and avatar crop tests
+character-changes.test.js: change collection, hunk diffs, changed-word highlighting, greeting alignment, greeting image flag and reference change descriptions and alignment after deletion and edits, tags, persona fields, lorebook entries, avatar, and avatar crop tests
 fade-image.test.js: pending source swap cancellation tests
 app-options.test.js: grouped method, computed, and watch spread and collision tests
 app-panel-state.test.js: saved sidebar tab retention across delayed tab registration, generic no-selection pruning for hidden left and right extension tabs with restore when they reappear, explicit selection blocking restore, main tab fallback on hiding and removal, and settling tests
@@ -102,7 +105,7 @@ app-providers.test.js: connection selection activation, quick commit flushing be
 option-source.test.js: model source key matching and option source cache sharing, deduplication, forced reload, subscriber, error state, and unused entry pruning tests
 quick-settings.test.js: quick pin storage validation, shared parameter conversion including object-only JSON, segmented control unselect flag, core path commits that survive a settings page apply, active connection controller quick entries, open connection draft sharing, visible reorder with hidden pins, shared quick explanation text with hint and tooltip, reactive dynamic option text, and extras staging and pinning tests
 extension-settings.test.js: field validation and coercion, registry label lookup, single-path commits that keep staged edits, quick entries from extension fields, and generated panel registration tests
-component-templates.test.js: runtime compilation of the generated settings, async select, tools, settings tab, shortcut recorder, settings panel, chat message, greeting preview, and login picker view templates, and the Bookquotes settings panel, including and-joined control expressions
+component-templates.test.js: runtime compilation of the generated settings, async select, tools, settings tab, shortcut recorder, settings panel, chat message, greeting media, greeting preview, and login picker view templates, and the Bookquotes settings panel, including and-joined control expressions
 picker-scene.test.js: seasonal solar arc, symmetry, moon visibility, date-changing moon times and phase, and lunar phase shape tests
 app-prompt-instructions.test.js: extension context prompt append, mode include, and character author note assembly tests
 reasoning-panel.test.js: shared reasoning panel start, stream, status badge, error display, toggle, dismiss, and stale controller tests
@@ -114,7 +117,7 @@ router.test.js: exact and parameter route matching, literal over parameter prece
 users-integrity.test.js: user registry validation tests
 llm-request-types.test.js: manifest request type normalization, merged catalog visibility, configurable routes for disabled extension types, routed generation and token counting, validation errors, and provider deletion cleanup tests
 ui-errors.test.js: UI error reporting and teardown tests
-forms.test.js: character and provider form defaults, author note mapping, and change detection tests
+forms.test.js: character and provider form defaults, unified greeting entries with images, card greeting field conversion, cloning, author note mapping, and change detection tests
 greeting-caret.test.js: rendered greeting click offset to raw markdown mapping with markdown and macro tests
 session-prefs.test.js: per-user preference key, chat draft read, write, rename, clear, and last chat with an optional group owner reference tests
 sillytavern-preset.test.js: SillyTavern preset detection, modern and legacy flat conversion, prompt order, assistant prefill, and macro tests
@@ -122,7 +125,7 @@ extension-tabs.test.js: manifest-declared tabs with short labels, in-place conte
 extension-shortcuts.test.js: manifest-declared shortcut declarations, re-declaration, handler registration validation, and disposer tests
 extension-message-shortcuts.test.js: newest-message shortcut declarations and handlers for the message action extensions, ghost toggling, and edit targeting tests
 file-drop.test.js: dropped file handler registry, drag listeners, hovered target, drop zones, and character card file detection tests
-chat-messages.test.js: canonical message image records, tool output normalization, timing merges, greeting swipe merging and greeting inline macro materialization, single-message cloning, and reference-aware change operation tests
+chat-messages.test.js: canonical message image records, tool output normalization, timing merges, greeting swipe merging with card greeting images and greeting inline macro materialization, single-message cloning, and reference-aware change operation tests
 inline-materialize.test.js: assistant message macro materialization across swipes and rounds, id uniqueness, preview-only execution, user message and unknown tag exclusions, array normalization, and chat-open in-memory migration tests
 chat-prefetch.test.js: single-slot last-chat prefetch, take once, mismatch drop, and replacement tests
 primitives.test.js: declared order comparator that sorts by order and breaks equal orders by id

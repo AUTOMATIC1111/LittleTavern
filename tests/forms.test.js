@@ -4,7 +4,9 @@ import {
   CHARACTER_EDIT_FIELDS,
   characterFieldChanged,
   characterFormFromCard,
+  characterGreetingFields,
   characterGreetingsChanged,
+  cloneCharacterGreetings,
   emptyCharacterForm,
   emptyProviderForm,
   greetingChanged,
@@ -19,9 +21,8 @@ test('creates and maps character forms', () => {
     description: '',
     personality: '',
     scenario: '',
-    first_mes: '',
     mes_example: '',
-    alternate_greetings: [],
+    greetings: [{ text: '', images: [] }],
     system_prompt: '',
     post_history_instructions: '',
     author_note: '',
@@ -49,7 +50,7 @@ test('creates and maps character forms', () => {
   });
   assert.equal(form.name, 'Iris');
   assert.equal(form.tags, 'radio, operator');
-  assert.deepEqual(form.alternate_greetings, ['Hi.', 'Again.']);
+  assert.deepEqual(form.greetings.map(entry => entry.text), ['', 'Hi.', 'Again.']);
   assert.equal(form.author_note, 'Stay tense.');
   assert.equal(form.author_note_depth, 6);
   assert.equal(form.author_note_role, 'assistant');
@@ -68,8 +69,28 @@ test('normalizes line endings in character form text', () => {
     alternate_greetings: ['Five.\r\nSix.']
   });
   assert.equal(form.description, 'One.\nTwo.');
-  assert.equal(form.first_mes, 'Three.\nFour.');
-  assert.deepEqual(form.alternate_greetings, ['Five.\nSix.']);
+  assert.deepEqual(form.greetings.map(entry => entry.text), ['Three.\nFour.', 'Five.\nSix.']);
+});
+
+test('maps greeting images beside greeting text and serializes card greeting fields', () => {
+  const image = { id: 'img_one', path: '/images/img_one.png', mime: 'image/png', modelVisible: true };
+  const form = characterFormFromCard({
+    first_mes: 'One.',
+    alternate_greetings: ['Two.'],
+    greeting_images: [[image], []]
+  });
+  assert.deepEqual(form.greetings, [
+    { text: 'One.', images: [image] },
+    { text: 'Two.', images: [] }
+  ]);
+  const cloned = cloneCharacterGreetings(form.greetings);
+  cloned[0].images[0].modelVisible = false;
+  assert.equal(form.greetings[0].images[0].modelVisible, true);
+  assert.deepEqual(characterGreetingFields(form.greetings), {
+    first_mes: 'One.',
+    alternate_greetings: ['Two.'],
+    greeting_images: [[image], []]
+  });
 });
 
 test('creates a blank provider form', () => {
@@ -115,29 +136,131 @@ test('compares character fields including arrays and persona fields', () => {
   const extensions = { strudel: { sounds: [{ title: 'Bell', code: 's("bell")' }] } };
   assert.equal(characterFieldChanged({ ...original, extensions }, { ...original, extensions: { ...extensions } }, 'extensions'), false);
   assert.equal(characterFieldChanged({ ...original, extensions: { strudel: { sounds: [] } } }, { ...original, extensions }, 'extensions'), true);
-  assert.equal(greetingChanged(['One\r\nTwo'], { first_mes: 'One\nTwo' }, 0), false);
-  assert.equal(characterGreetingsChanged(
-    { first_mes: 'One\r\nTwo', alternate_greetings: [] },
-    { first_mes: 'One\nTwo', alternate_greetings: [] }
-  ), false);
 });
 
-test('compares greetings by index', () => {
-  const original = { first_mes: 'One.', alternate_greetings: ['Two.'] };
-  assert.equal(greetingChanged(['One.', 'Two.'], original, 0), false);
-  assert.equal(greetingChanged(['Changed.', 'Two.'], original, 0), true);
-  assert.equal(greetingChanged(['One.', 'Two.'], original, 2), false);
-  assert.equal(greetingChanged(['One.', 'Two.', 'Three.'], original, 2), true);
-  assert.equal(greetingChanged(['One.'], null, 0), false);
+test('compares greeting draft entries by text and images', () => {
+  const image = { id: 'img_one', path: '/images/img_one.png', mime: 'image/png', modelVisible: true };
+  const reorderedImage = { modelVisible: true, mime: 'image/png', path: '/images/img_one.png', id: 'img_one' };
+  const original = {
+    greetings: [
+      { text: 'One.', images: [image] },
+      { text: 'Two.', images: [] }
+    ]
+  };
+  assert.equal(characterFieldChanged(original, original, 'greetings'), false);
+  assert.equal(
+    characterFieldChanged(
+      { greetings: [{ text: 'One\r\nTwo', images: [] }] },
+      { greetings: [{ text: 'One\nTwo', images: [] }] },
+      'greetings'
+    ),
+    false
+  );
+  assert.equal(
+    characterFieldChanged(
+      { greetings: [{ text: 'One.', images: [reorderedImage] }, { text: 'Two.', images: [] }] },
+      original,
+      'greetings'
+    ),
+    false
+  );
+  assert.equal(
+    characterFieldChanged(
+      { greetings: [{ text: 'One.', images: [] }, { text: 'Two.', images: [] }] },
+      original,
+      'greetings'
+    ),
+    true
+  );
+  assert.equal(greetingChanged([{ text: 'One\nTwo', images: [] }], [{ text: 'One\r\nTwo', images: [] }], 0), false);
+  assert.equal(greetingChanged([{ text: 'Changed.', images: [] }], original.greetings, 0), true);
+  assert.equal(greetingChanged(original.greetings, original.greetings, 2), false);
+  assert.equal(
+    greetingChanged([{ text: 'Two.', images: [] }], original.greetings, 0),
+    true
+  );
+  assert.equal(
+    greetingChanged(
+      [
+        { text: 'One.', images: [reorderedImage] },
+        { text: 'Two.', images: [] }
+      ],
+      original.greetings,
+      0
+    ),
+    false
+  );
+  assert.equal(
+    greetingChanged(
+      [
+        { text: 'One.', images: [] },
+        { text: 'Two.', images: [] },
+        { text: 'Three.', images: [] }
+      ],
+      original.greetings,
+      2
+    ),
+    true
+  );
+  assert.equal(greetingChanged([{ text: 'One.', images: [] }], null, 0), false);
 });
 
 test('detects greeting list changes across first and alternate greetings', () => {
-  const original = { first_mes: 'One.', alternate_greetings: ['Two.', 'Three.'] };
-  assert.equal(characterGreetingsChanged({ first_mes: 'One.', alternate_greetings: ['Two.', 'Three.'] }, original), false);
-  assert.equal(characterGreetingsChanged({ first_mes: 'Changed.', alternate_greetings: ['Two.', 'Three.'] }, original), true);
-  assert.equal(characterGreetingsChanged({ first_mes: 'One.', alternate_greetings: ['Two new.', 'Three.'] }, original), true);
-  assert.equal(characterGreetingsChanged({ first_mes: 'One.', alternate_greetings: ['Three.', 'Two.'] }, original), true);
-  assert.equal(characterGreetingsChanged({ first_mes: 'One.', alternate_greetings: ['Two.', 'Three.', 'Four.'] }, original), true);
-  assert.equal(characterGreetingsChanged({ first_mes: 'One.', alternate_greetings: ['Two.', 'Three.', ''] }, original), false);
-  assert.equal(characterGreetingsChanged({ first_mes: 'One.' }, { first_mes: 'One.', alternate_greetings: [] }), false);
+  const original = {
+    greetings: [
+      { text: 'One.', images: [] },
+      { text: 'Two.', images: [] },
+      { text: 'Three.', images: [] }
+    ]
+  };
+  const changed = greetings => ({ greetings });
+  assert.equal(characterGreetingsChanged(changed([
+    { text: 'One.', images: [] },
+    { text: 'Two.', images: [] },
+    { text: 'Three.', images: [] }
+  ]), original), false);
+  assert.equal(characterGreetingsChanged(changed([{ text: 'One.\r\nTwo', images: [] }]), changed([{ text: 'One.\nTwo', images: [] }])), false);
+  assert.equal(characterGreetingsChanged(changed([
+    { text: 'Changed.', images: [] },
+    { text: 'Two.', images: [] },
+    { text: 'Three.', images: [] }
+  ]), original), true);
+  assert.equal(characterGreetingsChanged(changed([
+    { text: 'One.', images: [] },
+    { text: 'Two new.', images: [] },
+    { text: 'Three.', images: [] }
+  ]), original), true);
+  assert.equal(characterGreetingsChanged(changed([
+    { text: 'One.', images: [] },
+    { text: 'Three.', images: [] },
+    { text: 'Two.', images: [] }
+  ]), original), true);
+  assert.equal(characterGreetingsChanged(changed([
+    { text: 'One.', images: [] },
+    { text: 'Two.', images: [] },
+    { text: 'Three.', images: [] },
+    { text: 'Four.', images: [] }
+  ]), original), true);
+  assert.equal(characterGreetingsChanged(changed([
+    { text: 'One.', images: [] },
+    { text: 'Two.', images: [] },
+    { text: 'Three.', images: [] },
+    { text: '', images: [] }
+  ]), original), false);
+  assert.equal(characterGreetingsChanged(changed([{ text: 'One.', images: [] }]), changed([{ text: 'One.', images: [] }])), false);
+  const image = { id: 'img_one', path: '/images/img_one.png', mime: 'image/png', modelVisible: true };
+  assert.equal(
+    characterGreetingsChanged(
+      changed([{ text: 'One.', images: [{ ...image }] }]),
+      changed([{ text: 'One.', images: [{ ...image }] }])
+    ),
+    false
+  );
+  assert.equal(
+    characterGreetingsChanged(
+      changed([{ text: 'One.', images: [{ ...image }] }]),
+      changed([{ text: 'One.', images: [] }])
+    ),
+    true
+  );
 });

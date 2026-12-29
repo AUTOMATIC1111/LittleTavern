@@ -4,7 +4,7 @@ import { computed, reactive } from 'vue';
 import { createBrowserEnvironment } from '../../../tests/support/browser-environment.js';
 import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { setupExtension } from '../../../tests/support/extension-harness.js';
-import { characterFieldChanged, characterFormFromCard, characterGreetingsChanged } from '../../../public/forms.js';
+import { characterFieldChanged, characterFormFromCard } from '../../../public/forms.js';
 import { anchorItems } from '../../../public/extension-core/registry.js';
 import { FORMATS, convertText, detectFormat, fixNameMentions } from '../format.js';
 import { convertExampleText, splitExampleBlocks } from '../examples.js';
@@ -214,11 +214,10 @@ test('registers the greetings anchor and applies conversion to the card form', a
     assert.equal(app.scopeLabel, 'Everything');
     app.convert(FORMATS.italicAction);
 
-    assert.equal(form.first_mes, '*She smiled,* "Hi."');
-    assert.deepEqual([...form.alternate_greetings], ['"Hi," *she said.*']);
+    assert.deepEqual(form.greetings.map(entry => entry.text), ['*She smiled,* "Hi."', '"Hi," *she said.*']);
     assert.equal(form.mes_example, '<START>\n{{char}}: *She smiled,* "Hi."');
     assert.equal(form.description, 'She smiled, "Hi."');
-    assert.equal(characterGreetingsChanged(form, original), true);
+    assert.equal(characterFieldChanged(form, original, 'greetings'), true);
     assert.equal(characterFieldChanged(form, original, 'mes_example'), true);
     assert.equal(characterFieldChanged(form, original, 'description'), false);
     assert.equal(app.error, '');
@@ -246,29 +245,25 @@ test('converts only the selected scope', async () => {
 
     app.scope = 'greeting';
     app.convert(FORMATS.italicAction);
-    assert.equal(app.form.first_mes, 'She smiled, "Hi."');
-    assert.deepEqual([...app.form.alternate_greetings], ['*She waved,* "Hello."', 'She nodded.']);
+    assert.deepEqual(app.form.greetings.map(entry => entry.text), ['She smiled, "Hi."', '*She waved,* "Hello."', 'She nodded.']);
     assert.equal(app.form.mes_example, '<START>\n{{char}}: She smiled, "Hi."');
 
     app.form = makeForm();
     app.scope = 'allGreetings';
     app.convert(FORMATS.italicAction);
-    assert.equal(app.form.first_mes, '*She smiled,* "Hi."');
-    assert.deepEqual([...app.form.alternate_greetings], ['*She waved,* "Hello."', '*She nodded.*']);
+    assert.deepEqual(app.form.greetings.map(entry => entry.text), ['*She smiled,* "Hi."', '*She waved,* "Hello."', '*She nodded.*']);
     assert.equal(app.form.mes_example, '<START>\n{{char}}: She smiled, "Hi."');
 
     app.form = makeForm();
     app.scope = 'examples';
     app.convert(FORMATS.italicAction);
-    assert.equal(app.form.first_mes, 'She smiled, "Hi."');
-    assert.deepEqual([...app.form.alternate_greetings], ['She waved, "Hello."', 'She nodded.']);
+    assert.deepEqual(app.form.greetings.map(entry => entry.text), ['She smiled, "Hi."', 'She waved, "Hello."', 'She nodded.']);
     assert.equal(app.form.mes_example, '<START>\n{{char}}: *She smiled,* "Hi."');
 
     app.form = makeForm();
     app.scope = 'everything';
     app.convert(FORMATS.italicAction);
-    assert.equal(app.form.first_mes, '*She smiled,* "Hi."');
-    assert.deepEqual([...app.form.alternate_greetings], ['*She waved,* "Hello."', '*She nodded.*']);
+    assert.deepEqual(app.form.greetings.map(entry => entry.text), ['*She smiled,* "Hi."', '*She waved,* "Hello."', '*She nodded.*']);
     assert.equal(app.form.mes_example, '<START>\n{{char}}: *She smiled,* "Hi."');
     assert.equal(app.error, '');
   } finally {
@@ -316,32 +311,28 @@ test('fixes names only in the selected scope', async () => {
 
     app.scope = 'greeting';
     app.fixNames();
-    assert.equal(app.form.first_mes, 'Iris smiled at John.');
-    assert.deepEqual([...app.form.alternate_greetings], ['{{user}} waved at {{char}}.', 'Iris nodded.']);
+    assert.deepEqual(app.form.greetings.map(entry => entry.text), ['Iris smiled at John.', '{{user}} waved at {{char}}.', 'Iris nodded.']);
     assert.equal(app.form.mes_example, '<START>\nIris: Hello, John.\nJohn: Hi, Iris.');
     assertMainUntouched(app.form);
 
     app.form = makeForm();
     app.scope = 'allGreetings';
     app.fixNames();
-    assert.equal(app.form.first_mes, '{{char}} smiled at {{user}}.');
-    assert.deepEqual([...app.form.alternate_greetings], ['{{user}} waved at {{char}}.', '{{char}} nodded.']);
+    assert.deepEqual(app.form.greetings.map(entry => entry.text), ['{{char}} smiled at {{user}}.', '{{user}} waved at {{char}}.', '{{char}} nodded.']);
     assert.equal(app.form.mes_example, '<START>\nIris: Hello, John.\nJohn: Hi, Iris.');
     assertMainUntouched(app.form);
 
     app.form = makeForm();
     app.scope = 'examples';
     app.fixNames();
-    assert.equal(app.form.first_mes, 'Iris smiled at John.');
-    assert.deepEqual([...app.form.alternate_greetings], ['John waved at Iris.', 'Iris nodded.']);
+    assert.deepEqual(app.form.greetings.map(entry => entry.text), ['Iris smiled at John.', 'John waved at Iris.', 'Iris nodded.']);
     assert.equal(app.form.mes_example, '<START>\n{{char}}: Hello, {{user}}.\n{{user}}: Hi, {{char}}.');
     assertMainUntouched(app.form);
 
     app.form = makeForm();
     app.scope = 'everything';
     app.fixNames();
-    assert.equal(app.form.first_mes, '{{char}} smiled at {{user}}.');
-    assert.deepEqual([...app.form.alternate_greetings], ['{{user}} waved at {{char}}.', '{{char}} nodded.']);
+    assert.deepEqual(app.form.greetings.map(entry => entry.text), ['{{char}} smiled at {{user}}.', '{{user}} waved at {{char}}.', '{{char}} nodded.']);
     assert.equal(app.form.mes_example, '<START>\n{{char}}: Hello, {{user}}.\n{{user}}: Hi, {{char}}.');
     assertMainFixed(app.form);
     assert.equal(app.error, '');

@@ -2,6 +2,7 @@ import { createApp } from 'vue';
 import { appOptions } from './app-options.js';
 import { installUiErrorHandlers } from './ui-errors.js';
 import { installCodeBlockActions } from './code-blocks.js';
+import { installAssetImageActions } from './asset-image-actions.js';
 import { autosizeLimit } from './autosize.js';
 import { api as extensionApi } from './api.js';
 import { startExtensions } from './extension-core/loader.js';
@@ -19,6 +20,7 @@ import LlmRoutingTable from './components/llm-routing.js';
 import ChatMessage from './components/chat-message.js';
 import ChatMessageList from './components/chat-message-list.js';
 import MessageImages from './components/message-images.js';
+import GreetingMedia from './components/greeting-media.js';
 import ReasoningPanel from './components/reasoning-panel.js';
 import FadeImage from './components/fade-image.js';
 import SettingsField from './components/settings-field.js';
@@ -248,6 +250,7 @@ export function mountApp() {
   app.component('chat-message', ChatMessage);
   app.component('chat-message-list', ChatMessageList);
   app.component('message-images', MessageImages);
+  app.component('greeting-media', GreetingMedia);
   app.component('reasoning-panel', ReasoningPanel);
   app.component('fade-image', FadeImage);
   app.component('settings-field', SettingsField);
@@ -271,7 +274,8 @@ export function mountApp() {
 
   startExtensions(extensionApi)
     .catch(error => console.error('Failed to load extensions', error));
-  app.mount('#app');
+  const root = app.mount('#app');
+  installAssetImageActions(root);
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') mountApp();

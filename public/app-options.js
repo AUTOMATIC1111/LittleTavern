@@ -16,7 +16,7 @@ import { actionButtons as registeredActionButtons, avatarProviders } from './ext
 import { ACTION_PLACEMENTS, CORE_ACTION_BUTTONS, actionButtonEntries as resolveActionButtonEntries, actionButtonLayoutFromRows, actionButtonPlacementOptions as getActionButtonPlacementOptions, buildActionButtonCatalog } from './extension-core/buttons.js';
 import { refreshImagegenStatus } from './extension-core/imagegen-status.js';
 import { emptyCharacterForm, emptyProviderForm } from './forms.js';
-import { isPlainObjectValue } from './chat-messages.js';
+import { isPlainObjectValue, messageImageRecords } from './chat-messages.js';
 import {
   messageDate,
   messageDisplayText,
@@ -34,6 +34,7 @@ import { DEFAULT_UI_SETTINGS, FONT_SUBSETS, normalizeUiSettingValues } from './u
 import { CORE_SETTINGS } from './settings.js';
 import { setSystemReduceMotion } from './motion-preference.js';
 import { createSettingsController, replaceObjectContents } from './settings-controller.js';
+import { createGreetingImageStaging } from './greeting-image-staging.js';
 
 import { extensionsMethods, extensionsComputed, extensionsWatch } from './app/extensions.js';
 import { providersMethods, providersComputed, providersWatch } from './app/providers.js';
@@ -80,6 +81,10 @@ export const appOptions = {
         const data = await httpApi.saveUiSettings(uiSettingsPayload(value));
         return data?.settings;
       }
+    }));
+    const greetingImageStaging = markRaw(createGreetingImageStaging({
+      uploadImage: (characterId, file) => httpApi.uploadCharacterImage(characterId, file),
+      deleteImage: (characterId, id) => httpApi.deleteCharacterImage(characterId, id)
     }));
     return {
       loading: true,
@@ -242,6 +247,7 @@ export const appOptions = {
       characterEditId: null,
       characterEditForm: emptyCharacterForm(),
       characterEditOriginal: null,
+      greetingImageStaging,
       characterEditError: '',
       characterEditSaving: false,
       characterEditLoading: false,
@@ -622,6 +628,7 @@ export const appOptions = {
     if (this.contextPreviewTimer) clearTimeout(this.contextPreviewTimer);
     await this.flushConnectionControllers();
     this.clearPendingAvatarUpload();
+    this.greetingImageStaging.release();
   },
   methods: {
     ...extensionsMethods,
@@ -767,11 +774,41 @@ export const appOptions = {
       }
       if (this.handleShortcutKeydown(event)) event.preventDefault();
     },
-    renderMarkdown(text) {
+    markdownAssetImageResolver(images, sourceForImage, options = {}) {
+      const { disabled = false, openControl = true } = options;
+      const map = new Map();
+      for (const image of Array.isArray(images) ? images : []) {
+        if (typeof image?.assetUri === 'string' && image.assetUri) map.set(image.assetUri, image);
+      }
+      if (map.size === 0) return null;
+      return assetUri => {
+        const image = map.get(assetUri);
+        if (!image) return null;
+        const src = sourceForImage(image);
+        if (!src) return null;
+        return {
+          src,
+          fullsize: image.fullsize === true,
+          modelVisible: image.modelVisible === true,
+          modelControl: this.visionSupported === true,
+          openControl,
+          disabled
+        };
+      };
+    },
+    messageAssetImageResolver(message) {
+      return this.markdownAssetImageResolver(
+        messageImageRecords(message),
+        image => this.messageImageSrc(image),
+        { disabled: this.messageImageActionsDisabled() }
+      );
+    },
+    renderMarkdown(text, options = {}) {
       return parseMarkdown(text, {
         images: this.uiSettings.allowImages,
         html: this.uiSettings.renderChatHtml,
-        imageMetadata: this.remoteImageMetadata
+        imageMetadata: this.remoteImageMetadata,
+        resolveAssetImage: options.resolveAssetImage || null
       });
     },
     substituteNames(text) {
@@ -784,11 +821,18 @@ export const appOptions = {
       const raw = this.canonicalMessageDisplayParts(message).filter(part => part?.type === 'text').map(part => part.text).join('');
       const text = this.substituteNames(raw);
       const visible = messageIsUser(message) ? text : visibleInlineToolText(text, this.inlineTools, { final: !streaming });
-      return this.renderMarkdown(stripLeadingBlankLines(visible));
+      return this.renderMarkdown(stripLeadingBlankLines(visible), {
+        resolveAssetImage: this.messageAssetImageResolver(message)
+      });
     },
-    renderPartText(part, streaming = false) {
+    messageImageActionsDisabled() {
+      return Boolean(this.isGenerating || this.extensionBusy || this.chatLoading || this.chatConflict);
+    },
+    renderPartText(part, streaming = false, message = null) {
       const text = visibleInlineToolText(this.substituteNames(part?.text ?? ''), this.inlineTools, { final: !streaming });
-      return this.renderMarkdown(stripLeadingBlankLines(text));
+      return this.renderMarkdown(stripLeadingBlankLines(text), {
+        resolveAssetImage: message ? this.messageAssetImageResolver(message) : null
+      });
     },
     toolResultKey(index, part, partIndex) {
       return `${index}:${part?.streamingIndex ?? partIndex}`;
@@ -818,7 +862,9 @@ export const appOptions = {
       else this.toolResultExpanded[key] = true;
     },
     renderReasoning(message) {
-      return this.renderMarkdown(this.substituteNames(this.messageReasoning(message)));
+      return this.renderMarkdown(this.substituteNames(this.messageReasoning(message)), {
+        resolveAssetImage: this.messageAssetImageResolver(message)
+      });
     },
     messageReasoning(message) {
       return messageReasoningText(message);

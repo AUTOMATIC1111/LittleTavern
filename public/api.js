@@ -1661,6 +1661,8 @@ export const api = Object.freeze({
      * chat.composer.before, chat.composer.reasoning.actions,
      * context.prompts.after, message.header.before, message.name.after,
      * message.time.after, message.body.before, message.body.after.
+     * The character.greetings anchor passes form, original, greetingIndex, and
+     * userName. Its form shape is documented in API-CHANGELOG.md.
      * @param {AnchorAction} action
      * @returns {() => void} Unregister function.
      */
@@ -1801,7 +1803,8 @@ export const api = Object.freeze({
      * Add a tab to the character editor. The tab appears after the built-in
      * character edit tabs. Its component receives form, original, characterId,
      * lorebook, setLorebook, and reasoningMode props, plus avatarUrl for the
-     * avatar the user currently sees. Mutate form and lorebook to stage edits;
+     * avatar the user currently sees. The form shape is documented in API-CHANGELOG.md.
+     * Mutate form and lorebook to stage edits;
      * the editor's Apply button saves them. Set fill to true to make the tab
      * use the remaining editor height instead of scrolling with the page.
      * Provide dirty, revertable, apply, and revert hooks to keep the editor

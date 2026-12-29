@@ -394,7 +394,7 @@ function characterFieldsText(form) {
     ['Description', form?.description],
     ['Personality', form?.personality],
     ['Scenario', form?.scenario],
-    ['First greeting', form?.first_mes]
+    ['First greeting', form?.greetings?.[0]?.text]
   ];
   return fields
     .map(([label, value]) => [label, String(value ?? '').trim()])

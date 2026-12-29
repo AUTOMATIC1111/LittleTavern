@@ -1,13 +1,9 @@
 import { findTagEnd, sanitizeHtml } from './html.js';
+import { isCanonicalAssetUri } from './asset-uri.js';
+import { renderAssetImageMarkup } from './asset-image-actions.js';
+import { backtickRunLength, escapeHtml, findClosingBackticks, findUnescaped, isEscaped, parseBracketLink } from './markdown-helpers.js';
 
-export function escapeHtml(text) {
-  return text ? text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;') : "";
-}
+export { escapeHtml };
 
 const HTML_BLOCK_TAGS = new Set([
   'address', 'article', 'aside', 'audio', 'base', 'basefont', 'blockquote', 'body', 'canvas', 'caption',
@@ -262,25 +258,6 @@ function formatText(text, draft = false) {
   return protectedText.restore(html);
 }
 
-function isEscaped(text, index) {
-  let backslashes = 0;
-  let cursor = index - 1;
-  while (cursor >= 0 && text[cursor] === '\\') {
-    backslashes += 1;
-    cursor -= 1;
-  }
-  return backslashes % 2 === 1;
-}
-
-function findUnescaped(text, pattern, from, extra = 0) {
-  let index = text.indexOf(pattern, from);
-  while (index !== -1) {
-    if (!isEscaped(text, index) && !isEscaped(text, index + extra)) return index;
-    index = text.indexOf(pattern, index + 1);
-  }
-  return -1;
-}
-
 function normalizeUrl(value) {
   const url = String(value ?? '').trim();
   if (!url) return '';
@@ -295,51 +272,26 @@ function linkTitle(url) {
   return match ? match[1] : url;
 }
 
-function parseBracketLink(text, open) {
-  let depth = 0;
-  let labelEnd = -1;
-
-  for (let index = open; index < text.length; index += 1) {
-    const char = text[index];
-    if (char === '[') depth += 1;
-    else if (char === ']') {
-      depth -= 1;
-      if (depth === 0) {
-        labelEnd = index;
-        break;
-      }
-    }
+function normalizeImageUrl(value, destination = null) {
+  const url = String(value ?? '').trim();
+  const decoded = decodeImageUrl(url);
+  if (isCanonicalAssetUri(decoded)) {
+    if (destination !== null && decodeImageUrl(destination) !== decoded) return '';
+    return decoded;
   }
+  return normalizeUrl(url);
+}
 
-  if (labelEnd === -1 || text[labelEnd + 1] !== '(') return null;
-  const urlStart = labelEnd + 2;
-  let urlDepth = 0;
-  let end = -1;
-
-  for (let index = urlStart; index < text.length; index += 1) {
-    const char = text[index];
-    if (char === '(') urlDepth += 1;
-    else if (char === ')') {
-      if (urlDepth === 0) {
-        end = index;
-        break;
-      }
-      urlDepth -= 1;
-    }
-  }
-
-  if (end === -1) return null;
-  const label = text.slice(open + 1, labelEnd);
-  const target = text.slice(urlStart, end).trim().split(/\s+/)[0];
-  return { label, target, end };
+function unescapeImageAlt(value) {
+  return value.replace(/\\([!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~])/g, '$1');
 }
 
 function parseImageToken(text, open) {
   const link = parseBracketLink(text, open + 1);
   if (!link) return null;
-  const url = normalizeUrl(link.target);
+  const url = normalizeImageUrl(link.target, link.destination);
   if (!url) return null;
-  return { alt: link.label, url, end: link.end };
+  return { alt: unescapeImageAlt(link.label), url, end: link.end };
 }
 
 function decodeImageUrl(url) {
@@ -400,31 +352,13 @@ function svgFenceSource(lang, content) {
   return null;
 }
 
-function backtickRunLength(text, start) {
-  let end = start;
-  while (text[end] === '`') end += 1;
-  return end - start;
-}
-
-function findClosingBackticks(text, from, length) {
-  let index = from;
-  while (index < text.length) {
-    const next = text.indexOf('`', index);
-    if (next === -1) return -1;
-    const runLength = backtickRunLength(text, next);
-    if (runLength === length) return next;
-    index = next + runLength;
-  }
-  return -1;
-}
-
-function inlineFormatting(text, images, draft = false, imageMetadata = null) {
+function inlineFormatting(text, images, draft = false, imageMetadata = null, resolveAssetImage = null, insideLink = false) {
   let html = '';
   let index = 0;
 
   while (index < text.length) {
     const codeOpen = findUnescaped(text, '`', index);
-    const imageOpen = images ? findUnescaped(text, '![', index, 1) : -1;
+    const imageOpen = images ? findUnescaped(text, '![', index) : -1;
     const linkOpen = findLinkOpen(text, index);
     const autolinkOpen = findUnescaped(text, '&lt;', index);
     const candidates = [
@@ -468,7 +402,12 @@ function inlineFormatting(text, images, draft = false, imageMetadata = null) {
       }
 
       html += formatText(text.slice(index, open));
-      html += `<img class="markdown-image" src="${image.url}" alt="${image.alt}"${imageSizeAttributes(image.url, imageMetadata)} loading="lazy" referrerpolicy="no-referrer">`;
+      if (isCanonicalAssetUri(image.url)) {
+        const resolved = typeof resolveAssetImage === 'function' ? resolveAssetImage(image.url) : null;
+        html += renderAssetImageMarkup(image.url, image.alt, resolved, insideLink);
+      } else {
+        html += `<img class="markdown-image" src="${image.url}" alt="${image.alt}"${imageSizeAttributes(image.url, imageMetadata)} loading="lazy" referrerpolicy="no-referrer">`;
+      }
       index = image.end + 1;
       continue;
     }
@@ -496,7 +435,7 @@ function inlineFormatting(text, images, draft = false, imageMetadata = null) {
     }
 
     html += formatText(text.slice(index, open));
-    html += `<a class="markdown-link" href="${url}" title="${linkTitle(url)}" target="_blank" rel="noopener noreferrer">${inlineFormatting(link.label, images, draft, imageMetadata)}</a>`;
+    html += `<a class="markdown-link" href="${url}" title="${linkTitle(url)}" target="_blank" rel="noopener noreferrer">${inlineFormatting(link.label, images, draft, imageMetadata, resolveAssetImage, true)}</a>`;
     index = link.end + 1;
   }
 
@@ -609,22 +548,23 @@ export class MarkdownStreamParser {
     this.html = options.html !== false;
     this.styles = options.styles === true;
     this.imageMetadata = options.imageMetadata && typeof options.imageMetadata === 'object' ? options.imageMetadata : {};
+    this.resolveAssetImage = typeof options.resolveAssetImage === 'function' ? options.resolveAssetImage : null;
   }
 
   inlineText(text, draft = false) {
-    if (!this.html) return inlineFormatting(escapeHtml(text), this.images, draft, this.imageMetadata);
+    if (!this.html) return inlineFormatting(escapeHtml(text), this.images, draft, this.imageMetadata, this.resolveAssetImage);
     const protector = new HtmlProtector();
     const protectedText = protectInlineHtml(text, { images: this.images, styles: this.styles, imageMetadata: this.imageMetadata }, protector);
-    return protector.restore(inlineFormatting(escapeHtml(protectedText), this.images, draft, this.imageMetadata));
+    return protector.restore(inlineFormatting(escapeHtml(protectedText), this.images, draft, this.imageMetadata, this.resolveAssetImage));
   }
 
   inlineLines(lines, draft = false) {
-    if (!this.html) return inlineFormatting(lines.map(escapeHtml).join('<br>'), this.images, draft, this.imageMetadata);
+    if (!this.html) return inlineFormatting(lines.map(escapeHtml).join('<br>'), this.images, draft, this.imageMetadata, this.resolveAssetImage);
     const protector = new HtmlProtector();
     const body = lines
       .map(line => escapeHtml(protectInlineHtml(line, { images: this.images, styles: this.styles, imageMetadata: this.imageMetadata }, protector)))
       .join('<br>');
-    return protector.restore(inlineFormatting(body, this.images, draft, this.imageMetadata));
+    return protector.restore(inlineFormatting(body, this.images, draft, this.imageMetadata, this.resolveAssetImage));
   }
 
   processLine(line, block) {
@@ -779,7 +719,13 @@ export class MarkdownStreamParser {
       return html;
     }
     if (type === 'quote') {
-      const inner = parseMarkdown(block.lines.join('\n'), { images: this.images, html: this.html, styles: this.styles, imageMetadata: this.imageMetadata });
+      const inner = parseMarkdown(block.lines.join('\n'), {
+        images: this.images,
+        html: this.html,
+        styles: this.styles,
+        imageMetadata: this.imageMetadata,
+        resolveAssetImage: this.resolveAssetImage
+      });
       return `<blockquote>${inner}</blockquote>`;
     }
     if (type === 'paragraph') {

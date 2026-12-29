@@ -5,7 +5,7 @@ import { registerTool } from '../public/extension-core/tools.js';
 
 function prepareGreeting(app, greeting) {
   app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null };
-  app.characterEditForm = { ...app.characterEditForm, name: 'Iris', first_mes: greeting, alternate_greetings: [] };
+  app.characterEditForm = { ...app.characterEditForm, name: 'Iris', greetings: [{ text: greeting, images: [] }] };
   app.characterGreetingIndex = 0;
   app.personas = [{ id: 'p1', name: 'Master', hasAvatar: true, avatarUrl: '/master.png' }];
   app.uiSettings = { ...app.uiSettings, personaId: 'p1' };

@@ -20,8 +20,8 @@ test('character editor Revert is available for extension previews without Apply 
   });
   try {
     const app = prepareChat(harness);
-    app.characterEditOriginal = { name: 'Iris', alternate_greetings: [], persona_fields: [] };
-    app.characterEditForm = { name: 'Iris', alternate_greetings: [], persona_fields: [] };
+    app.characterEditOriginal = { name: 'Iris', greetings: [{ text: '', images: [] }], persona_fields: [] };
+    app.characterEditForm = { name: 'Iris', greetings: [{ text: '', images: [] }], persona_fields: [] };
     app.characterLorebookOriginal = { entries: [] };
     app.characterLorebook = { entries: [] };
     app.characterGreetingIndex = 0;
@@ -50,8 +50,8 @@ test('character editor dirty state and revert include extension tabs', async () 
   });
   try {
     const app = prepareChat(harness);
-    app.characterEditOriginal = { name: 'Iris', alternate_greetings: [], persona_fields: [] };
-    app.characterEditForm = { name: 'Iris', alternate_greetings: [], persona_fields: [] };
+    app.characterEditOriginal = { name: 'Iris', greetings: [{ text: '', images: [] }], persona_fields: [] };
+    app.characterEditForm = { name: 'Iris', greetings: [{ text: '', images: [] }], persona_fields: [] };
     app.characterLorebookOriginal = { entries: [] };
     app.characterLorebook = { entries: [] };
     app.characterGreetingIndex = 0;
@@ -91,8 +91,8 @@ test('asks before a character switch discards unsaved editor changes', async () 
   const harness = createAppHarness({ environment: env, mount: false });
   try {
     const app = prepareChat(harness);
-    app.characterEditOriginal = { name: 'Iris', alternate_greetings: [], persona_fields: [] };
-    app.characterEditForm = { name: 'Iris changed', alternate_greetings: [], persona_fields: [] };
+    app.characterEditOriginal = { name: 'Iris', greetings: [{ text: '', images: [] }], persona_fields: [] };
+    app.characterEditForm = { name: 'Iris changed', greetings: [{ text: '', images: [] }], persona_fields: [] };
     app.characterLorebookOriginal = { entries: [] };
     app.characterLorebook = { entries: [] };
     app.characterGreetingIndex = 0;

@@ -40,7 +40,8 @@ body.freeze .reference-pick-notice::after {
   .message-actions.hover-hidden,
   .message-image-remove,
   .message-image-fullsize,
-  .message-image-model {
+  .message-image-model,
+  .message-image-inline {
     opacity: 1;
     pointer-events: auto;
   }
@@ -51,7 +52,8 @@ body.freeze .reference-pick-notice::after {
 
   .message-image-remove:disabled,
   .message-image-fullsize:disabled,
-  .message-image-model:disabled {
+  .message-image-model:disabled,
+  .message-image-inline:disabled {
     opacity: var(--dim-control);
   }
 }
@@ -120,20 +122,23 @@ body.freeze .reference-pick-notice::after {
 
   .message-image-remove,
   .message-image-fullsize,
-  .message-image-model {
+  .message-image-model,
+  .message-image-inline {
     width: 32px;
     height: 32px;
   }
 
-  .message-image-remove {
+  .message-image-inline {
+    width: auto;
+  }
+
+  .message-image-actions {
+    top: 4px;
     right: 4px;
   }
 
-  .message-image-fullsize {
-    right: 40px;
-  }
-
   .message-image-model {
+    top: 4px;
     left: 4px;
   }
 
@@ -152,7 +157,8 @@ body.freeze .reference-pick-notice::after {
   .character-edit-top,
   .message-image-remove,
   .message-image-fullsize,
-  .message-image-model {
+  .message-image-model,
+  .message-image-inline {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
@@ -179,7 +185,8 @@ body.freeze .reference-pick-notice::after {
 
   .message-image-remove,
   .message-image-fullsize,
-  .message-image-model {
+  .message-image-model,
+  .message-image-inline {
     background-color: rgba(var(--bg-rgb), 0.82);
   }
 }

@@ -43,8 +43,7 @@ test('writes card fields, tags, and greetings as files', () => {
   assert.equal(state.form.name, 'Aria');
   assert.equal(state.form.description, 'A wandering scholar.');
   assert.equal(state.form.tags, 'scholar, mage');
-  assert.equal(state.form.first_mes, 'Aria looks up.');
-  assert.deepEqual(state.form.alternate_greetings, ['Aria closes the book.']);
+  assert.deepEqual(state.form.greetings.map(entry => entry.text), ['Aria looks up.', 'Aria closes the book.']);
   assert.equal(readFile(state, 'character/tags.txt').text, '1: scholar\n2: mage');
   assert.match(readFile(state, greetingPath(1)).text, /Aria looks up\./);
   assert.throws(() => writeFile(state, greetingPath(4), 'Gap'), /next/);
@@ -52,8 +51,7 @@ test('writes card fields, tags, and greetings as files', () => {
   deleteFile(state, 'character/name.txt');
   assert.equal(state.form.name, '');
   assert.throws(() => deleteFile(state, greetingPath(1)), /cannot be deleted/);
-  assert.equal(state.form.first_mes, 'Aria looks up.');
-  assert.deepEqual(state.form.alternate_greetings, ['Aria closes the book.']);
+  assert.deepEqual(state.form.greetings.map(entry => entry.text), ['Aria looks up.', 'Aria closes the book.']);
   assert.throws(() => writeFile(state, 'source/chat.txt', 'Nope'), /read-only/);
 });
 
@@ -63,10 +61,10 @@ test('labels greeting edits with the editor greeting number', () => {
   });
   const write = executeTool('write_file', { path: 'character/greetings/2.txt', content: 'Changed.' }, state);
   assert.match(write.result, /greeting 2 in the editor/);
-  assert.equal(state.form.alternate_greetings[0], 'Changed.');
+  assert.equal(state.form.greetings[1].text, 'Changed.');
   const replace = executeTool('replace_in_file', { path: 'character/greetings/1.txt', find: 'Hello.', replace: 'Hi.' }, state);
   assert.match(replace.result, /greeting 1 in the editor/);
-  assert.equal(state.form.first_mes, 'Hi.');
+  assert.equal(state.form.greetings[0].text, 'Hi.');
   assert.throws(() => executeTool('write_file', { path: 'character/greetings/0.txt', content: 'Nope.' }, state), /start at 1/);
   assert.throws(() => executeTool('read_file', { path: 'character/greetings/0.txt' }, state), /start at 1/);
   assert.throws(() => executeTool('read_file', { path: 'character/first_mes.txt' }, state), /replaced by character\/greetings\/1\.txt/);
