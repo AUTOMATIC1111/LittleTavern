@@ -222,6 +222,60 @@
   font-weight: 600;
 }
 
+.context-block-fold {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.context-block-fold:hover .context-block-title {
+  color: var(--text);
+}
+
+.context-block-fold .icon {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+
+.context-block-fold[aria-expanded="true"] .icon {
+  transform: rotate(90deg);
+}
+
+.context-block-reason {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-shade);
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-block.is-collapsed .context-block-main {
+  padding-top: 0.55rem;
+  padding-bottom: 0.55rem;
+}
+
 .context-block-label::placeholder {
   color: var(--muted);
   font-weight: 500;

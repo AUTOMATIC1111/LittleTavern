@@ -4,6 +4,7 @@ import {
   DEFAULT_LOREBOOK_MESSAGE,
   DEFAULT_SYSTEM_MESSAGE,
   INLINE_DEFINITIONS_FIELD_ID,
+  MACRO_BLOCK_ID,
   blockRequires,
   contextDepthStates as contextDepthStatesFor,
   contextTemplateName,
@@ -249,6 +250,7 @@ export const contextMethods = {
     this.contextNameDraft = entry.name;
     this.contextBaseline = cloneContext(entry.doc);
     this.contextDoc = cloneContext(entry.doc);
+    this.contextBlockOpen = {};
     this.resetContextPromptAuto();
     this.ensureContextBlocks(this.contextBaseline);
     this.ensureContextBlocks(this.contextDoc);
@@ -431,35 +433,59 @@ export const contextMethods = {
     return '';
   },
   contextBlockStatus(block) {
+    const kind = block?.kind;
+    if (!kind) return '';
+    const statuses = this.contextBlockStatuses;
+    if (Object.hasOwn(statuses, kind)) return statuses[kind];
+    return this.computeContextBlockStatus(block);
+  },
+  computeContextBlockStatus(block) {
     const definition = this.contextBlockDefinition(block?.kind);
     if (!definition || typeof definition.inactive !== 'function') return '';
     try {
-      const value = definition.inactive({
+      const context = {
         mode: 'generation',
+        inspect: false,
         chat: this.chatInfo(),
+        targetMessage: null,
+        targetIndex: -1,
         characterName: this.promptCharacter?.name || this.selectedCharacter?.name || '',
         userName: this.activeUserName
-      });
+      };
+      if (block?.kind === MACRO_BLOCK_ID) {
+        context.inlineMacrosDisabled = this.uiSettings.inlineMacros === 'disabled';
+        context.inlineToolCount = context.inlineMacrosDisabled ? 0 : this.enabledInlineTools(context).length;
+      }
+      const value = definition.inactive(context);
       return typeof value === 'string' ? value.trim() : '';
     } catch (error) {
       console.error(`Context block status failed for ${block.kind}`, error);
       return '';
     }
   },
+  contextBlockGhosted(block) {
+    if (this.isFixedContextBlock(block)) return false;
+    return block?.enabled === false || Boolean(this.contextBlockStatus(block));
+  },
   contextBlockMuted(block) {
-    const definition = this.contextBlockDefinition(block?.kind);
-    if (!definition || typeof definition.muted !== 'function') return false;
-    try {
-      return definition.muted({
-        mode: 'generation',
-        chat: this.chatInfo(),
-        characterName: this.promptCharacter?.name || this.selectedCharacter?.name || '',
-        userName: this.activeUserName
-      }) === true;
-    } catch (error) {
-      console.error(`Context block mute failed for ${block.kind}`, error);
-      return false;
-    }
+    return Boolean(this.contextBlockStatus(block));
+  },
+  contextBlockCollapsible(block) {
+    return this.contextBlockIsManaged(block) && !this.isFixedContextBlock(block);
+  },
+  contextBlockExpanded(block) {
+    if (!this.contextBlockCollapsible(block)) return true;
+    const id = block?.id;
+    const explicit = id ? this.contextBlockOpen[id] : undefined;
+    if (typeof explicit === 'boolean') return explicit;
+    return !this.contextBlockGhosted(block);
+  },
+  contextBlockCollapsed(block) {
+    return !this.contextBlockExpanded(block);
+  },
+  toggleContextBlockExpanded(block) {
+    if (!this.contextBlockCollapsible(block)) return;
+    this.contextBlockOpen[block.id] = !this.contextBlockExpanded(block);
   },
   contextBlockVisible(block) {
     const requires = blockRequires(block);
@@ -712,12 +738,37 @@ export const contextMethods = {
     const blocks = this.contextDoc.blocks;
     const current = blocks.indexOf(moving);
     if (current === -1) return;
-    const targetBlock = to < visible.length ? visible[to] : null;
-    let target = targetBlock ? blocks.indexOf(targetBlock) : blocks.length;
+    if (to === from || to === from + 1) return;
+    const remainingVisible = visible.filter((block, index) => index !== from);
+    const slot = Math.max(0, Math.min(remainingVisible.length, to > from ? to - 1 : to));
+    const previous = slot > 0 ? remainingVisible[slot - 1] : null;
+    const next = slot < remainingVisible.length ? remainingVisible[slot] : null;
+    const remainingBlocks = blocks.filter(block => block !== moving);
+    const start = previous ? remainingBlocks.indexOf(previous) + 1 : 0;
+    const nextIndex = next ? remainingBlocks.indexOf(next) : remainingBlocks.length;
+    const end = nextIndex === -1 ? remainingBlocks.length : nextIndex;
+    let target = end;
+    const baseline = this.contextBaseline?.blocks;
+    if (Array.isArray(baseline)) {
+      const baselineVisible = baseline.filter(block => this.contextBlockVisible(block));
+      const baselineVisibleIndex = baselineVisible.findIndex(block => block.id === moving.id);
+      if (baselineVisibleIndex !== -1) {
+        const baselinePrevious = baselineVisible[baselineVisibleIndex - 1] || null;
+        const baselineNext = baselineVisible[baselineVisibleIndex + 1] || null;
+        if ((baselinePrevious?.id || '') === (previous?.id || '') && (baselineNext?.id || '') === (next?.id || '')) {
+          const baselineIndex = new Map(baseline.map((block, index) => [block.id, index]));
+          const movingBaselineIndex = baselineIndex.get(moving.id);
+          let beforeCount = 0;
+          for (const block of remainingBlocks.slice(start, end)) {
+            const index = baselineIndex.get(block.id);
+            if (typeof index === 'number' && index < movingBaselineIndex) beforeCount += 1;
+          }
+          target = start + beforeCount;
+        }
+      }
+    }
     blocks.splice(current, 1);
-    if (target > current) target -= 1;
-    if (target < 0) target = 0;
-    blocks.splice(target, 0, moving);
+    blocks.splice(Math.max(0, Math.min(target, blocks.length)), 0, moving);
   },
   resetContextPromptAuto() {
     this.contextPromptAutoOn = {};
@@ -932,6 +983,17 @@ export const contextComputed = {
   contextVisibleBlocks() {
     const blocks = this.contextDoc?.blocks;
     return Array.isArray(blocks) ? blocks.filter(block => this.contextBlockVisible(block)) : [];
+  },
+  contextBlockStatuses() {
+    const statuses = {};
+    const blocks = this.contextDoc?.blocks;
+    if (!Array.isArray(blocks)) return statuses;
+    for (const block of blocks) {
+      const kind = block?.kind;
+      if (!kind || Object.hasOwn(statuses, kind)) continue;
+      statuses[kind] = this.computeContextBlockStatus(block);
+    }
+    return statuses;
   },
   contextDepthStates() {
     return contextDepthStatesFor(this.contextVisibleBlocks);

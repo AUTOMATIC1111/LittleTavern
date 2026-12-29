@@ -336,6 +336,7 @@ export async function setup(api, extension) {
       renderNote: 'Rendered from the OOC guidance stored on the nearest character message.',
       render: renderGuidanceBlock,
       include: context => Boolean(guidanceTextFor(context)),
+      inactive: context => guidanceTextFor(context) ? '' : 'No guidance for the next reply',
       order: 60
     }),
     api.chat.registerFlush({

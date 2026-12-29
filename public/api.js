@@ -1063,8 +1063,8 @@ export const api = Object.freeze({
      * inserts a missing block at the top of the layout, afterFirst places it after the
      * first block, and the default inserts it before the user input.
      * When inactive is set, it returns an empty string while active or a short
-     * reason while inactive; the reason is shown after the block label and the
-     * block is dimmed.
+     * reason while inactive; the reason is shown as a styled note beside the
+     * block label and the block is dimmed.
      * @param {{id: string, label: string, description?: string, text: string, role: 'system'|'user'|'assistant', place?: string, afterKind?: string, requires?: string, removable?: boolean, wrapper?: boolean, mergeText?: boolean, before?: string, after?: string, item?: {label: string, before?: string, after?: string, placeholder?: string, tooltip?: string}, modes?: string[], include?: (context: Object) => boolean, inactive?: (context: Object) => string, render?: (context: Object, block: Object) => string, renderNote?: string, order?: number}} block
      * @returns {() => void} Unregister function.
      */

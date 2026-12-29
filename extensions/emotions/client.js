@@ -1151,8 +1151,9 @@ export async function setup(extensionApi, extension) {
     `
   };
 
+  const emotionLabelsFor = chat => emotionLabelsWithImages(chat, settingsDraft.applied.emotionsText);
   const prepareEmotionLabels = chat => {
-    const labels = emotionLabelsWithImages(chat, settingsDraft.applied.emotionsText);
+    const labels = emotionLabelsFor(chat);
     if (labels.length > 0) {
       settingsDraft.applied.labelList = labels.join(', ');
       settingsDraft.applied.exampleLabel = labels[0];
@@ -1210,7 +1211,11 @@ export async function setup(extensionApi, extension) {
       include: context => context?.mode === 'generation'
         && api.tools.enabled('emotion')
         && prepareEmotionLabels(context?.chat),
-      inactive: () => api.tools.enabled('emotion') ? '' : '<emotion> tool is disabled',
+      inactive: context => {
+        if (!api.tools.enabled('emotion')) return '<emotion> tool is disabled';
+        if (emotionLabelsFor(context?.chat).length === 0) return 'No emotion portraits';
+        return '';
+      },
       order: 39
     }),
     api.tools.register({

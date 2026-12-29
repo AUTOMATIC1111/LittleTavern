@@ -461,6 +461,7 @@ export const appOptions = {
       contextNameDraft: '',
       contextError: '',
       contextSaving: false,
+      contextBlockOpen: {},
       contextPromptAutoOn: {},
       contextBuilderTab: 'layout',
       contextPreview: null,

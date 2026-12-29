@@ -421,6 +421,12 @@ export async function setup(api, extension) {
     return hasPassageSelection(context?.chat);
   }
 
+  function passagesInactiveReason() {
+    if (normalizeAuthors(settings.applied.authors).length === 0) return 'No authors selected';
+    if (settings.applied.count <= 0) return 'Passage count is 0';
+    return '';
+  }
+
   function selectedPassages(chat) {
     if (!chat) return [];
     if (normalizeAuthors(settings.applied.authors).length === 0) return [];
@@ -485,7 +491,7 @@ export async function setup(api, extension) {
   }
 
   function setAuthors(next) {
-    settings.setValue('authors', next);
+    settings.setValue('authors', normalizeAuthors(next));
   }
 
   function toggleAuthor(name) {
@@ -575,6 +581,7 @@ export async function setup(api, extension) {
       removable: false,
       modes: ['generation'],
       include: context => hasPromptPassages(context),
+      inactive: passagesInactiveReason,
       order: 35
     }),
     api.context.registerBlock({
@@ -599,6 +606,7 @@ export async function setup(api, extension) {
       },
       modes: ['generation'],
       include: context => hasPromptPassages(context),
+      inactive: passagesInactiveReason,
       render: renderPassages,
       order: 36
     }),

@@ -170,6 +170,7 @@ test('gates the emotion reminder block on available portraits', async () => {
     handle.api.events.emit('chatOpened', { chat: app.chatInfo(), messages: app.messages });
     await harness.settle();
     assert.equal(app.promptLayout({ mode: 'generation' }).blocks.some(block => block.kind === 'emotions.reminder'), false);
+    assert.equal(app.contextBlockStatus({ kind: 'emotions.reminder' }), 'No emotion portraits');
   } finally {
     await handle.close();
     await harness.dispose();

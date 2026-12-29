@@ -71,9 +71,15 @@ export const DEFAULT_GROUP_CHARACTERS_AFTER = '</Group>';
 
 export const DEFAULT_GROUP_CURRENT_SPEAKER_TEXT = 'Current speaker: {{speaker}}. Use <speaker> macro when it\'s time for another character to speak.';
 
-function groupChatMuted(context) {
+function groupChatInactive(context) {
   const characters = context?.chat?.characters;
-  return !Array.isArray(characters) || characters.length === 0;
+  return Array.isArray(characters) && characters.length > 0 ? '' : 'Group chats only';
+}
+
+function macroInactive(context) {
+  if (context?.inlineMacrosDisabled === true) return 'Inline macros are disabled';
+  if (Number(context?.inlineToolCount) === 0) return 'No inline tools enabled';
+  return '';
 }
 
 export const GROUP_CHARACTERS_BLOCK_DEFINITION = Object.freeze({
@@ -93,7 +99,7 @@ export const GROUP_CHARACTERS_BLOCK_DEFINITION = Object.freeze({
   place: 'beforeKind',
   beforeKind: 'chat',
   order: 5,
-  muted: groupChatMuted
+  inactive: groupChatInactive
 });
 
 export const GROUP_SPEAKER_BLOCK_DEFINITION = Object.freeze({
@@ -105,7 +111,7 @@ export const GROUP_SPEAKER_BLOCK_DEFINITION = Object.freeze({
   removable: false,
   place: 'end',
   order: 20,
-  muted: groupChatMuted
+  inactive: groupChatInactive
 });
 
 export const DEFAULT_MACRO_DEFINITIONS_MESSAGE = Object.freeze({
@@ -151,7 +157,8 @@ export const MACRO_BLOCK_DEFINITION = Object.freeze({
   mergeText: true,
   removable: false,
   place: 'afterFirst',
-  order: 0
+  order: 0,
+  inactive: macroInactive
 });
 
 export const CORE_BLOCK_DEFINITIONS = Object.freeze([MACRO_BLOCK_DEFINITION, GROUP_CHARACTERS_BLOCK_DEFINITION, GROUP_SPEAKER_BLOCK_DEFINITION]);

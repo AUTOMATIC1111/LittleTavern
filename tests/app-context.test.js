@@ -434,6 +434,43 @@ test('inserts a missing macros block after the first block', async () => {
   }
 });
 
+test('ghosts the macros block when inline macros are disabled or no inline tools are enabled', async () => {
+  resetExtensionState();
+  const harness = createAppHarness({ environment: contextEnvironment() });
+  const { registerTool } = await import('../public/extension-core/tools.js');
+  try {
+    await harness.app.loadContext();
+    const macros = harness.app.contextDoc.blocks.find(block => block.kind === MACRO_BLOCK_ID);
+    assert.ok(macros);
+    assert.equal(harness.app.contextBlockStatus(macros), 'No inline tools enabled');
+    assert.equal(harness.app.contextBlockGhosted(macros), true);
+    assert.equal(harness.app.contextBlockCollapsed(macros), true);
+
+    const disposeTool = registerTool({
+      id: 'test-macro',
+      name: 'testmacro',
+      description: 'Test inline macro.',
+      parameters: { type: 'object', properties: {} },
+      execute: () => '',
+      inline: true,
+      enabledByDefault: true
+    });
+    assert.equal(harness.app.contextBlockStatus(macros), '');
+    assert.equal(harness.app.contextBlockGhosted(macros), false);
+    assert.equal(harness.app.contextBlockCollapsed(macros), false);
+
+    harness.app.uiSettings.inlineMacros = 'disabled';
+    assert.equal(harness.app.contextBlockStatus(macros), 'Inline macros are disabled');
+    assert.equal(harness.app.contextBlockGhosted(macros), true);
+    assert.equal(harness.app.contextBlockCollapsed(macros), true);
+
+    disposeTool();
+  } finally {
+    await harness.dispose();
+    resetExtensionState();
+  }
+});
+
 test('inserts the group chat blocks and mutes them outside group chats', async () => {
   const harness = createAppHarness({ environment: contextEnvironment() });
   try {
@@ -455,16 +492,77 @@ test('inserts the group chat blocks and mutes them outside group chats', async (
     assert.equal(doc.blocks[doc.blocks.length - 1], speaker);
     assert.equal(harness.app.contextBlockRemovable(characters), false);
     assert.equal(harness.app.contextBlockCanEditRole(characters), true);
-    assert.equal(harness.app.contextBlockStatus(characters), '');
-    assert.equal(harness.app.contextBlockStatus(speaker), '');
+    assert.equal(harness.app.contextBlockStatus(characters), 'Group chats only');
+    assert.equal(harness.app.contextBlockStatus(speaker), 'Group chats only');
     assert.equal(harness.app.contextBlockMuted(characters), true);
     assert.equal(harness.app.contextBlockMuted(speaker), true);
+    assert.equal(harness.app.contextBlockGhosted(characters), true);
+    assert.equal(harness.app.contextBlockCollapsible(characters), true);
+    assert.equal(harness.app.contextBlockCollapsed(characters), true);
 
     harness.app.selectedChat = { characterId: 'alice', characterName: 'Alice', name: 'tavern' };
     harness.app.selectedCharacter = { id: 'alice', name: 'Alice' };
     harness.app.chatHeader = { chat_metadata: { group: { characters: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }] } } };
+    assert.equal(harness.app.contextBlockStatus(characters), '');
+    assert.equal(harness.app.contextBlockStatus(speaker), '');
     assert.equal(harness.app.contextBlockMuted(characters), false);
     assert.equal(harness.app.contextBlockMuted(speaker), false);
+    assert.equal(harness.app.contextBlockGhosted(characters), false);
+    assert.equal(harness.app.contextBlockCollapsed(characters), false);
+
+    const { effect } = await import('vue');
+    let collapsedRuns = 0;
+    const stopCollapsed = effect(() => {
+      collapsedRuns += 1;
+      harness.app.contextBlockCollapsed(characters);
+    });
+    const runsBeforeToggle = collapsedRuns;
+    harness.app.toggleContextBlockExpanded(characters);
+    assert.equal(harness.app.contextBlockCollapsed(characters), true);
+    assert.ok(collapsedRuns > runsBeforeToggle);
+    harness.app.toggleContextBlockExpanded(characters);
+    assert.equal(harness.app.contextBlockCollapsed(characters), false);
+    assert.ok(collapsedRuns > runsBeforeToggle + 1);
+    stopCollapsed();
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('restores a moved block to its hidden-neighbor slot without marking it changed', async () => {
+  const harness = createAppHarness({ environment: contextEnvironment() });
+  try {
+    await harness.app.loadContext();
+    const doc = harness.app.contextDoc;
+    const baseline = harness.app.contextBaseline;
+    const hidden = {
+      id: 'hidden-block',
+      kind: 'ghost.hidden',
+      enabled: true,
+      role: 'system',
+      label: '',
+      field: '',
+      before: '',
+      after: '',
+      text: '',
+      requires: 'not-enabled',
+      depth: 0,
+      depthEnabled: false
+    };
+    const descriptionIndex = doc.blocks.findIndex(block => block.id === 'description');
+    doc.blocks.splice(descriptionIndex + 1, 0, hidden);
+    baseline.blocks.splice(descriptionIndex + 1, 0, JSON.parse(JSON.stringify(hidden)));
+    const original = doc.blocks.map(block => block.id);
+    const visibleBefore = harness.app.contextVisibleBlocks.map(block => block.id);
+    const target = doc.blocks.find(block => block.id === 'description');
+    const originalVisibleIndex = visibleBefore.indexOf(target.id);
+
+    harness.app.reorderContextBlocks({ from: originalVisibleIndex, to: 1 });
+    harness.app.reorderContextBlocks({ from: 1, to: originalVisibleIndex + 1 });
+
+    assert.deepEqual(doc.blocks.map(block => block.id), original);
+    assert.equal(harness.app.contextBlockChanged(target), false);
+    assert.equal(harness.app.contextHasChanges, false);
   } finally {
     await harness.dispose();
   }

@@ -83,6 +83,7 @@ test('finds the assistant message that receives guidance', () => {
 test('registers the field, context block, flush, and settings', async () => {
   const env = createBrowserEnvironment();
   const harness = createAppHarness({ environment: env, mount: false });
+  const app = harness.app;
   const handle = await setupExtension(harness, 'message-guidance', { name: 'Message guidance' });
 
   try {
@@ -107,6 +108,7 @@ test('registers the field, context block, flush, and settings', async () => {
     assert.equal(block.place, 'afterKind');
     assert.equal(block.afterKind, 'input');
     assert.equal(block.renderNote, 'Rendered from the OOC guidance stored on the nearest character message.');
+    assert.equal(block.inactive({ chat: app.chatInfo(), mode: 'generation' }), 'No guidance for the next reply');
     assert.deepEqual(contextPrompts.map(item => item.id), []);
     assert.deepEqual(promptTransforms.map(item => item.id), []);
     assert.deepEqual(flushHandlers.map(item => item.id), ['message-guidance.flush']);

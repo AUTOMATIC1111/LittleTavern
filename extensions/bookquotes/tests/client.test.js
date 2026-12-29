@@ -147,6 +147,7 @@ test('registers prompts and renders the dynamic passage block from the queue', a
     assert.equal(styleBlock.text, DEFAULT_INSTRUCTION);
     assert.equal(styleBlock.removable, false);
     assert.equal(styleBlock.include({ chat: app.chatInfo(), mode: 'generation' }), true);
+    assert.equal(styleBlock.inactive({ chat: app.chatInfo(), mode: 'generation' }), '');
 
     const block = contextBlocks.find(item => item.id === 'bookquotes.instruction');
     assert.ok(block);
@@ -160,6 +161,7 @@ test('registers prompts and renders the dynamic passage block from the queue', a
     assert.equal(block.text, '');
     assert.ok(block.before.startsWith('<Style>\nThe excerpts below'));
     assert.equal(block.include({ chat: app.chatInfo(), mode: 'generation' }), true);
+    assert.equal(block.inactive({ chat: app.chatInfo(), mode: 'generation' }), '');
 
     const rendered = block.render({ chat: app.chatInfo(), mode: 'generation' }, block);
     assert.match(rendered, /^<Style>\nThe excerpts below are for voice and inspiration only\./);
@@ -277,9 +279,11 @@ test('disables insertion when the passage count is zero', async () => {
   try {
     const block = contextBlocks.find(item => item.id === 'bookquotes.instruction');
     assert.equal(block.include({ chat: app.chatInfo(), mode: 'generation' }), false);
+    assert.equal(block.inactive({ chat: app.chatInfo(), mode: 'generation' }), 'Passage count is 0');
     assert.equal(block.render({ chat: app.chatInfo(), mode: 'generation' }), '');
     const styleBlock = contextBlocks.find(item => item.id === 'bookquotes.style');
     assert.equal(styleBlock.include({ chat: app.chatInfo(), mode: 'generation' }), false);
+    assert.equal(styleBlock.inactive({ chat: app.chatInfo(), mode: 'generation' }), 'Passage count is 0');
     assert.equal(requests, 0);
   } finally {
     await handle.close();
@@ -297,7 +301,56 @@ test('adds no passages without selected authors', async () => {
   try {
     const block = contextBlocks.find(item => item.id === 'bookquotes.instruction');
     assert.equal(block.include({ chat: app.chatInfo(), mode: 'generation' }), false);
+    assert.equal(block.inactive({ chat: app.chatInfo(), mode: 'generation' }), 'No authors selected');
     assert.equal(block.render({ chat: app.chatInfo(), mode: 'generation' }), '');
+    const styleBlock = contextBlocks.find(item => item.id === 'bookquotes.style');
+    assert.equal(styleBlock.inactive({ chat: app.chatInfo(), mode: 'generation' }), 'No authors selected');
+  } finally {
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
+test('stages author toggles and clears the CNTX inactive reason only after apply', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  const app = prepareChat(harness);
+  env.route('GET', '/api/extensions/bookquotes/authors', () => ({
+    root: 'B:/books',
+    authors: [{ name: 'Stephen King', books: 2 }]
+  }));
+  env.route('POST', '/api/extensions/bookquotes/passages', () => ({
+    root: 'B:/books',
+    passages: [{ author: 'Stephen King', title: 'It', text: 'The rain fell all night and the town slept badly.' }]
+  }));
+  const handle = await setupExtension(harness, 'bookquotes', { storage: { authors: [], count: 2 } });
+  await harness.settle();
+  try {
+    app.contextDoc = createDefaultContext();
+    app.ensureContextBlocks(app.contextDoc);
+    const block = app.contextDoc.blocks.find(item => item.kind === 'bookquotes.instruction');
+    assert.ok(block);
+    assert.equal(app.contextBlockStatus(block), 'No authors selected');
+
+    const panel = settingsPanels.find(item => item.id === 'extension:bookquotes');
+    const view = panel.component.setup();
+    view.toggleAuthor('Stephen King');
+    await harness.settle();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await harness.settle();
+
+    assert.deepEqual(view.settings.draft.authors, ['Stephen King']);
+    assert.deepEqual(view.settings.applied.authors, []);
+    assert.equal(view.settings.hasChanges(), true);
+    assert.equal(app.contextBlockStatus(block), 'No authors selected');
+
+    await view.settings.apply();
+    await harness.settle();
+
+    assert.deepEqual(view.settings.applied.authors, ['Stephen King']);
+    assert.equal(view.settings.hasChanges(), false);
+    assert.equal(app.contextBlockStatus(block), '');
+    assert.deepEqual(handle.storage.data.authors, ['Stephen King']);
   } finally {
     await handle.close();
     await harness.dispose();

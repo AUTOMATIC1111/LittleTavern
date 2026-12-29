@@ -6,7 +6,7 @@
   @reorder="reorderContextBlocks"
 >
   <template #default="{ draggingIndex, wouldMove, start, end }">
-  <article v-for="(block, index) in contextVisibleBlocks" :key="block.id" :data-block-id="block.id" class="context-block" :class="{ disabled: (block.enabled === false || Boolean(contextBlockStatus(block)) || contextBlockMuted(block)) && !isFixedContextBlock(block), 'is-dragging': wouldMove && draggingIndex === index, fixed: isFixedContextBlock(block), 'changed-field': contextBlockChanged(block) }">
+  <article v-for="(block, index) in contextVisibleBlocks" :key="block.id" :data-block-id="block.id" class="context-block" :class="{ disabled: contextBlockGhosted(block), 'is-dragging': wouldMove && draggingIndex === index, 'is-collapsed': contextBlockCollapsed(block), fixed: isFixedContextBlock(block), 'changed-field': contextBlockChanged(block) }">
     <div class="context-handle" :class="{ 'has-toggle': contextBlockCanToggle(block) }">
       <span class="drag-handle context-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
       <toggle-pill v-if="contextBlockCanToggle(block)" :model-value="block.enabled !== false" @update:model-value="block.enabled = $event"></toggle-pill>
@@ -24,8 +24,22 @@
       </div>
       <template v-else>
         <div class="context-block-head">
-          <span v-if="contextBlockIsManaged(block)" class="context-block-title" :title="contextBlockDescription(block)">{{ contextBlockLabel(block) }}{{ contextBlockStatus(block) ? ' - ' + contextBlockStatus(block) : '' }}</span>
-          <input v-else v-model="block.label" type="text" class="context-block-label" placeholder="" aria-label="Label" maxlength="120">
+          <button
+            v-if="contextBlockCollapsible(block)"
+            type="button"
+            class="context-block-fold"
+            :aria-expanded="!contextBlockCollapsed(block)"
+            :aria-label="(contextBlockCollapsed(block) ? 'Expand ' : 'Minimize ') + contextBlockLabel(block)"
+            @click="toggleContextBlockExpanded(block)"
+          >
+            <span class="icon icon-chevron" aria-hidden="true"></span>
+            <span class="context-block-title" :title="contextBlockDescription(block)">{{ contextBlockLabel(block) }}</span>
+          </button>
+          <template v-else>
+            <span v-if="contextBlockIsManaged(block)" class="context-block-title" :title="contextBlockDescription(block)">{{ contextBlockLabel(block) }}</span>
+            <input v-else v-model="block.label" type="text" class="context-block-label" placeholder="" aria-label="Label" maxlength="120">
+          </template>
+          <span v-if="contextBlockStatus(block)" class="context-block-reason" role="note" :title="contextBlockStatus(block)">{{ contextBlockStatus(block) }}</span>
           <icon-button
             v-if="contextBlockRevertable(block)"
             icon="icon-refresh"
@@ -66,6 +80,7 @@
             @click="removeContextBlock(block)"
           ></icon-button>
         </div>
+        <template v-if="!contextBlockCollapsed(block)">
         <template v-if="block.kind === 'field'">
           <textarea v-autosize v-model="block.before" rows="1" class="context-block-text" placeholder="Text before" aria-label="Text before"></textarea>
           <div class="context-field-row">
@@ -99,6 +114,7 @@
             </div>
             <textarea v-autosize v-model="block.text" rows="1" class="context-block-text" :placeholder="block.kind === 'comment' ? 'Comment' : 'Text'" :aria-label="block.kind === 'comment' ? 'Comment' : (contextBlockIsExtension(block) ? contextBlockLabel(block) : 'Text')"></textarea>
           </template>
+        </template>
         </template>
       </template>
     </div>
