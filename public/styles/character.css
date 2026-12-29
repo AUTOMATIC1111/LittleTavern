@@ -111,17 +111,6 @@
   text-overflow: ellipsis;
 }
 
-.character-export-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.character-export-button .icon {
-  width: 16px;
-  height: 16px;
-}
-
 .character-delete {
   color: var(--danger);
   border-color: var(--danger-border);

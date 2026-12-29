@@ -1,17 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  characterExportStorageKey,
   characterListStorageKey,
   chatDraftsStorageKey,
   clearCharacterChatDrafts,
   clearLastChat,
   lastChatStorageKey,
   panelStorageKey,
+  readCharacterExportFormat,
   readCharacterListPrefs,
   readChatDraft,
   readLastChat,
   readPanelState,
   renameChatDraft,
+  writeCharacterExportFormat,
   writeCharacterListPrefs,
   writeChatDraft,
   writeLastChat,
@@ -41,10 +44,21 @@ const user = { id: 'u1' };
 test('builds per-user storage keys', () => {
   assert.equal(panelStorageKey(user), 'little-tavern:panels:u1');
   assert.equal(characterListStorageKey(user), 'little-tavern:characters:u1');
+  assert.equal(characterExportStorageKey(user), 'little-tavern:character-export:u1');
   assert.equal(lastChatStorageKey(user), 'little-tavern:last-chat:u1');
   assert.equal(chatDraftsStorageKey(user), 'little-tavern:drafts:u1');
   assert.equal(panelStorageKey(null), '');
+  assert.equal(characterExportStorageKey(null), '');
   assert.equal(chatDraftsStorageKey(null), '');
+});
+
+test('stores the selected character export format', () => {
+  const storage = new MemoryStorage();
+  assert.equal(readCharacterExportFormat(storage, user), '');
+  writeCharacterExportFormat(storage, user, 'charx');
+  assert.equal(readCharacterExportFormat(storage, user), 'charx');
+  storage.setItem('little-tavern:character-export:u1', JSON.stringify({ format: 7 }));
+  assert.equal(readCharacterExportFormat(storage, user), '');
 });
 
 test('round-trips panel state and character list preferences', () => {

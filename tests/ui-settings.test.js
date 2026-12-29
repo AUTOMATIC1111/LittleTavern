@@ -17,6 +17,18 @@ after(async () => {
   await fs.rm(root, { recursive: true, force: true });
 });
 
+test('validates exported card spec setting', async () => {
+  assert.equal(catalog.isValidCoreSettingValue('cardExportSpec', 'keep'), true);
+  assert.equal(catalog.isValidCoreSettingValue('cardExportSpec', 'ccv2'), true);
+  assert.equal(catalog.isValidCoreSettingValue('cardExportSpec', 'ccv3'), true);
+  assert.equal(catalog.isValidCoreSettingValue('cardExportSpec', 'ccv4'), false);
+  const specUser = { handle: 'card-export-spec-user' };
+  const saved = await uiSettings.saveUiSettings(specUser, { cardExportSpec: 'ccv2' });
+  assert.equal(saved.cardExportSpec, 'ccv2');
+  assert.equal((await uiSettings.loadUiSettings(specUser)).settings.cardExportSpec, 'ccv2');
+  await assert.rejects(uiSettings.saveUiSettings(specUser, { cardExportSpec: 'sometimes' }));
+});
+
 test('normalizes font subsets to canonical order', () => {
   assert.deepEqual(schema.normalizeFontSubsets(['latin-ext', 'latin']), ['latin', 'latin-ext']);
   assert.deepEqual(schema.normalizeFontSubsets(['runic', 'latin', 'greek']), ['latin', 'greek', 'runic']);
@@ -67,6 +79,13 @@ test('returns defaults when nothing is stored', async () => {
   assert.equal(result.settings.continueWithoutPrefill, 'message');
   assert.equal(result.settings.archivedChatRetentionDays, 7);
   assert.equal(result.settings.minMountedMessages, 120);
+  assert.equal(result.settings.cardExportSpec, 'keep');
+  assert.equal(result.settings.cardImportMaxCardMb, 32);
+  assert.equal(result.settings.cardImportResizeAvatar, true);
+  assert.equal(result.settings.cardImportKeepDisabledLorebook, true);
+  assert.equal(result.settings.cardImportOpenAfterImport, true);
+  assert.equal(result.settings.cardImportShowSummary, 'warnings');
+  assert.equal(result.settings.cardImportDuplicateNames, 'rename');
 });
 
 test('resolves the animations setting against the system preference', () => {
@@ -284,6 +303,22 @@ test('clamps stored values while reading', async () => {
   assert.deepEqual(loaded.settings.shortcuts, uiSettings.normalizeUiSettings(null, commands).shortcuts);
 });
 
+test('validates and migrates the import summary setting', async () => {
+  assert.equal(catalog.isValidCoreSettingValue('cardImportShowSummary', 'always'), true);
+  assert.equal(catalog.isValidCoreSettingValue('cardImportShowSummary', 'warnings'), true);
+  assert.equal(catalog.isValidCoreSettingValue('cardImportShowSummary', 'never'), true);
+  assert.equal(catalog.isValidCoreSettingValue('cardImportShowSummary', true), false);
+
+  const saved = await uiSettings.saveUiSettings(user, { cardImportShowSummary: 'always' });
+  assert.equal(saved.cardImportShowSummary, 'always');
+  assert.equal((await uiSettings.loadUiSettings(user)).settings.cardImportShowSummary, 'always');
+
+  await settings.saveSettings(user, { ui: { cardImportShowSummary: false } });
+  assert.equal((await uiSettings.loadUiSettings(user)).settings.cardImportShowSummary, 'never');
+  await settings.saveSettings(user, { ui: { cardImportShowSummary: true } });
+  assert.equal((await uiSettings.loadUiSettings(user)).settings.cardImportShowSummary, 'warnings');
+});
+
 test('normalizes stored action button layout', async () => {
   await settings.saveSettings(user, {
     ui: {
@@ -411,6 +446,8 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { portraitTabs: true }));
   await assert.rejects(uiSettings.saveUiSettings(user, { tokenCounting: 'off' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { tokenCounting: true }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { cardImportShowSummary: true }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { cardImportShowSummary: 'sometimes' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { fontSubsets: 'latin' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { fontSubsets: ['latin', 'nope'] }));
   await assert.rejects(uiSettings.saveUiSettings(user, { fontSubsets: ['latin', 'latin'] }));

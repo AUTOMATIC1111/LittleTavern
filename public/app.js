@@ -9,6 +9,7 @@ import { startExtensions } from './extension-core/loader.js';
 import { registerSpeakerTool } from './group-chat.js';
 import EditablePicker from './components/editable-picker.js';
 import SliderInput from './components/slider-input.js';
+import SplitButton from './components/split-button.js';
 import ExtensionAnchor from './components/extension-anchor.js';
 import ReorderableList from './components/reorderable-list.js';
 import QuickPin from './components/quick-pin.js';
@@ -239,6 +240,7 @@ export function mountApp() {
   window.tavern = extensionApi;
   app.component('editable-picker', EditablePicker);
   app.component('slider-input', SliderInput);
+  app.component('split-button', SplitButton);
   app.component('extension-anchor', ExtensionAnchor);
   app.component('reorderable-list', ReorderableList);
   app.component('quick-pin', QuickPin);

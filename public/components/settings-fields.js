@@ -51,6 +51,7 @@ export default {
     },
     fieldTag(field) {
       if (field.head || field.panelControl || field.loadOptions || field.type === 'custom') return 'div';
+      if (field.type === 'boolean' && field.control === 'segmented') return 'div';
       if (field.type === 'enum') {
         const options = field.options || [];
         const segmented = field.control === 'segmented'
@@ -66,7 +67,7 @@ export default {
   template: `
     <template v-for="field in items" :key="field.path">
       <settings-toggle
-        v-if="field.type === 'boolean'"
+        v-if="field.type === 'boolean' && field.control !== 'segmented'"
         :model-value="value(field) === true"
         :label="field.label"
         :description="explanation(field)"

@@ -6,7 +6,8 @@ import {
   formatAssetImageMarkdown,
   isCanonicalAssetUri,
   referencedAssetUris,
-  sanitizeAssetFileName
+  sanitizeAssetFileName,
+  transformAssetImageLinks
 } from '../public/asset-uri.js';
 import { parseMarkdown } from '../public/parser.js';
 
@@ -47,6 +48,22 @@ test('formats and finds local asset markdown references', () => {
   assert.deepEqual([...referencedAssetUris(`![](${uri})\n![](${parenUri})`)], [uri, parenUri]);
   const code = `Before.\n\n\`\`\`\n![](${uri})\n\`\`\`\n\nInline \`![](${uri})\` done.`;
   assert.equal(referencedAssetUris(code).size, 0);
+});
+
+test('transforms asset markdown links outside inline code and fences', () => {
+  const uri = 'embeded://assets/other/image/abc.webp';
+  const other = 'embeded://assets/other/image/other.webp';
+  const text = `Before ${formatAssetImageMarkdown(uri, 'Art')} and \`![](${other})\`.\n\n\`\`\`\n![](${uri})\n\`\`\`\n\n${formatAssetImageMarkdown(other)}`;
+  const replaced = transformAssetImageLinks(text, ({ uri: target }) => (target === uri ? '<img="Art">' : undefined));
+  assert.equal(replaced, `Before <img="Art"> and \`![](${other})\`.\n\n\`\`\`\n![](${uri})\n\`\`\`\n\n${formatAssetImageMarkdown(other)}`);
+  const stripped = transformAssetImageLinks(`A ${formatAssetImageMarkdown(uri)} B`, ({ uri: target }) => (target === uri ? '' : undefined));
+  assert.equal(stripped, 'A  B');
+  assert.equal(transformAssetImageLinks('plain ![x](https://example.com/a.png)', () => 'wrong'), 'plain ![x](https://example.com/a.png)');
+  const unmatched = `It's a \`typo ${formatAssetImageMarkdown(uri, 'Art')} trailing`;
+  assert.equal(
+    transformAssetImageLinks(unmatched, ({ uri: target }) => (target === uri ? '<img="Art">' : undefined)),
+    'It\'s a `typo <img="Art"> trailing'
+  );
 });
 
 test('truncates long asset filenames without splitting unicode characters', () => {

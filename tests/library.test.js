@@ -754,6 +754,13 @@ test('imports a PNG card with an avatar and lorebook', async () => {
   assert.equal(imported.hasAvatar, true);
   assert.equal(imported.lorebookEntries, 2);
   assert.match(imported.avatarUrl, /^\/api\/characters\/Imported%20Ivy\/avatar\?v=/);
+  assert.equal(imported.importSummary.format, 'PNG');
+  assert.equal(imported.importSummary.bytes, png.length);
+  assert.equal(imported.importSummary.greetings, 1);
+  assert.deepEqual(imported.importSummary.lorebook, { entries: 2, disabled: 0 });
+  assert.ok(imported.importSummary.tokens > 0);
+  assert.equal(imported.importSummary.avatar.imported, true);
+  assert.equal(imported.importSummary.avatar.resized, false);
 
   const card = JSON.parse(await fs.readFile(path.join(root, 'users', 'reader', 'characters', 'Imported Ivy', 'card.json'), 'utf8'));
   assert.equal(card.data.name, 'Imported Ivy');
@@ -1030,6 +1037,11 @@ test('imports a JSON card file and keeps alternate greetings', async () => {
   });
 
   assert.equal(imported.hasAvatar, false);
+  assert.equal(imported.importSummary.format, 'JSON');
+  assert.equal(imported.importSummary.bytes, json.length);
+  assert.equal(imported.importSummary.greetings, 2);
+  assert.deepEqual(imported.importSummary.lorebook, { entries: 0, disabled: 0 });
+  assert.equal(imported.importSummary.avatar.imported, false);
 
   const raw = JSON.parse(await fs.readFile(path.join(root, 'users', 'reader', 'characters', 'Json Card', 'card.json'), 'utf8'));
   assert.deepEqual(raw.data.alternate_greetings, ['One', 'Two']);

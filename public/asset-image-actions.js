@@ -9,6 +9,10 @@ export function renderAssetImageMarkup(url, alt, resolved, insideLink = false) {
   const src = escapeHtml(resolved.src);
   const assetUri = escapeHtml(url);
   const image = `<img class="markdown-image markdown-asset-image" src="${src}" alt="${alt}" loading="lazy">`;
+  if (resolved.static === true) {
+    if (insideLink) return `<span data-asset-uri="${assetUri}">${image}</span>`;
+    return `<span class="markdown-asset-image-wrap" data-asset-uri="${assetUri}">${image}</span>`;
+  }
   if (insideLink) {
     return `<span data-asset-uri="${assetUri}">${image}</span>`;
   }

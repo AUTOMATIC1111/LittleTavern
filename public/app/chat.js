@@ -950,6 +950,7 @@ export const chatMethods = {
     this.remoteImageMetadata = {};
     this.closeImageDialog();
     this.characterCard = null;
+    this.characterAssets = new Map();
     this.characterLorebook = null;
     this.characterLorebookOriginal = null;
     this.characterEditId = null;

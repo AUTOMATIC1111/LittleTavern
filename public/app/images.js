@@ -124,6 +124,9 @@ export const imagesMethods = {
   chatImageCharacterId() {
     return this.chatRequestTarget().characterId || this.selectedCharacter?.id || '';
   },
+  characterAssetImageSrc(asset) {
+    return chatImageUrl(this.chatImageCharacterId(), asset?.path);
+  },
   composerCanAttach() {
     return Boolean(this.selectedChat && this.selectedCharacter
       && !this.isGenerating && !this.extensionBusy && !this.chatLoading

@@ -172,6 +172,58 @@ function scanAssetImageUris(line, uris) {
   }
 }
 
+function transformLineAssetLinks(line, transform) {
+  let output = '';
+  let cursor = 0;
+  while (cursor < line.length) {
+    const open = findUnescaped(line, '![', cursor);
+    const backtick = findUnescaped(line, '`', cursor);
+    if (backtick !== -1 && (open === -1 || backtick < open)) {
+      const runLength = backtickRunLength(line, backtick);
+      const close = findClosingBackticks(line, backtick + runLength, runLength);
+      if (close === -1) {
+        output += line.slice(cursor, backtick + runLength);
+        cursor = backtick + runLength;
+        continue;
+      }
+      output += line.slice(cursor, close + runLength);
+      cursor = close + runLength;
+      continue;
+    }
+    if (open === -1) return `${output}${line.slice(cursor)}`;
+    const link = parseBracketLink(line, open + 1);
+    if (!link || link.destination !== link.target || !isCanonicalAssetUri(link.target)) {
+      output += line.slice(cursor, open + 2);
+      cursor = open + 2;
+      continue;
+    }
+    output += line.slice(cursor, open);
+    const replacement = transform({ label: link.label, target: link.target, uri: link.target });
+    output += typeof replacement === 'string' ? replacement : line.slice(open, link.end + 1);
+    cursor = link.end + 1;
+  }
+  return output;
+}
+
+export function transformAssetImageLinks(text, transform) {
+  if (typeof transform !== 'function') throw new TypeError('Asset image link transform must be a function');
+  const source = String(text ?? '');
+  if (!source.includes('embeded://')) return source;
+  let fence = null;
+  return source.split('\n').map(line => {
+    if (fence) {
+      if (isFenceCloser(line, fence)) fence = null;
+      return line;
+    }
+    const opened = fenceOpener(line);
+    if (opened) {
+      fence = opened;
+      return line;
+    }
+    return transformLineAssetLinks(line, transform);
+  }).join('\n');
+}
+
 export function referencedAssetUris(text) {
   const source = withoutCodeSegments(text);
   const uris = new Set();

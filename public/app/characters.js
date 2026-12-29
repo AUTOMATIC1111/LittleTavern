@@ -1,5 +1,5 @@
 import { api as httpApi } from '../http.js';
-import { characterCardName, characterCardPng, characterFileName } from '../card-export.js';
+import { applyCharacterExportSpec, characterCardName, characterCardPng, characterFileName } from '../card-export.js';
 import { downloadBlob } from '../download.js';
 import { parseMarkdown } from '../parser.js';
 import { substitute } from '../context.js';
@@ -8,11 +8,13 @@ import { visibleInlineToolText } from '../inline-tools.js';
 import { scanInlineTags } from '../inline-parser.js';
 import { previewInlineExecution } from '../inline-materialize.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
+import { characterExportFormats as declaredCharacterExportFormats } from '../extension-core/exports.js';
+import { characterImportFormats } from '../extension-core/imports.js';
 import { anchorItems, characterEditTabs } from '../extension-core/registry.js';
 import { CHARACTER_EDIT_FIELDS, characterFieldChanged as formFieldChanged, characterFormFromCard, characterGreetingFields, characterGreetingsChanged, cloneCharacterGreetings, emptyCharacterForm, greetingChanged as greetingFieldChanged } from '../forms.js';
 import { collectCharacterChanges, revertCharacterChange } from '../character-changes.js';
-import { clearCharacterChatDrafts, clearLastChat } from '../session-prefs.js';
-import { moveItem } from '../primitives.js';
+import { clearCharacterChatDrafts, clearLastChat, readCharacterExportFormat, writeCharacterExportFormat } from '../session-prefs.js';
+import { byDeclaredOrder, moveItem } from '../primitives.js';
 import { caretLineTop, renderedClickTarget } from '../greeting-caret.js';
 import { normalizeAvatarCrop, sameAvatarCrop } from '../avatar-crop.js';
 import { greetingImageIds } from '../greetings.js';
@@ -21,6 +23,7 @@ import { messageIsAssistant } from '../message-view.js';
 import { referencedAssetUris } from '../asset-uri.js';
 import { runExclusiveChatAction } from './session-lock.js';
 import { performSelectCharacter } from './navigation.js';
+import { coreDefault, isValidCoreSettingValue } from '../settings.js';
 
 const REFERENCE_PICK_STATE = {
   characterPanelOpen: true,
@@ -41,6 +44,94 @@ function estimatedTokenCount(text, model = '') {
   const trimmed = String(text ?? '').trim();
   if (!trimmed) return 0;
   return approximateTokenCount(trimmed, 'en', undefined, model).count;
+}
+
+function summaryCount(value) {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? Math.round(number) : 0;
+}
+
+function summaryNumber(value) {
+  return String(summaryCount(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+function summaryBytes(value) {
+  const bytes = Number(value);
+  if (!Number.isFinite(bytes) || bytes < 0) return '';
+  if (bytes < 1024) return `${Math.round(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1).replace(/\.0$/, '')} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1).replace(/\.0$/, '')} MB`;
+}
+
+function summaryMediaSkippedParts(media) {
+  const parts = [];
+  if (summaryCount(media?.unused) > 0) parts.push(`${summaryNumber(media.unused)} unused`);
+  if (summaryCount(media?.unsupported) > 0) parts.push(`${summaryNumber(media.unsupported)} unsupported`);
+  if (summaryCount(media?.overLimit) > 0) parts.push(`${summaryNumber(media.overLimit)} over limit`);
+  if (summaryCount(media?.failed) > 0) parts.push(`${summaryNumber(media.failed)} unreadable`);
+  return parts;
+}
+
+function summaryExtraWarnings(summary) {
+  if (!Array.isArray(summary?.warnings)) return [];
+  return summary.warnings
+    .map(warning => (typeof warning === 'string' ? warning.trim() : ''))
+    .filter(Boolean);
+}
+
+function importSummaryMessage(summary) {
+  const lines = [];
+  const file = [summary.format, summaryBytes(summary.bytes)].filter(Boolean).join(', ');
+  if (file) lines.push(file);
+
+  const details = [];
+  if (Number.isFinite(Number(summary.greetings))) {
+    const greetings = summaryCount(summary.greetings);
+    details.push(`${summaryNumber(greetings)} greeting${greetings === 1 ? '' : 's'}`);
+  }
+  if (summary.lorebook && typeof summary.lorebook === 'object') {
+    const entries = summaryCount(summary.lorebook.entries);
+    const disabled = summaryCount(summary.lorebook.disabled);
+    details.push(`${summaryNumber(entries)} lorebook entr${entries === 1 ? 'y' : 'ies'}${disabled > 0 ? ` (${summaryNumber(disabled)} disabled)` : ''}`);
+  }
+  if (Number.isFinite(Number(summary.tokens))) {
+    details.push(`~${summaryNumber(summary.tokens)} tokens`);
+  }
+  if (details.length) lines.push(details.join(', '));
+
+  const avatar = summary.avatar;
+  if (avatar && typeof avatar === 'object') {
+    const width = summaryCount(avatar.width);
+    const height = summaryCount(avatar.height);
+    const originalWidth = summaryCount(avatar.originalWidth);
+    const originalHeight = summaryCount(avatar.originalHeight);
+    if (avatar.imported !== true) {
+      lines.push('Avatar: none');
+    } else if (avatar.resized === true && width && height && originalWidth && originalHeight) {
+      lines.push(`Avatar: ${originalWidth}x${originalHeight} resized to ${width}x${height}`);
+    } else if (width && height) {
+      lines.push(`Avatar: ${width}x${height}, original kept`);
+    } else {
+      lines.push('Avatar: imported');
+    }
+  }
+
+  const extraWarnings = summaryExtraWarnings(summary);
+  if (extraWarnings.length) lines.push(...extraWarnings);
+
+  const media = summary.media;
+  if (media && typeof media === 'object') {
+    const skipped = summaryMediaSkippedParts(media);
+    const total = summaryCount(media.total);
+    const imported = summaryCount(media.imported);
+    if (total === 0 && imported === 0 && skipped.length === 0) {
+      lines.push('Images: none');
+    } else {
+      const skippedText = skipped.length ? ` (${skipped.join(', ')} skipped)` : '';
+      lines.push(`Images: ${summaryNumber(imported)} of ${summaryNumber(total)} imported${skippedText}`);
+    }
+  }
+  return lines.join('\n');
 }
 
 function preloadImage(url) {
@@ -713,20 +804,37 @@ export const charactersMethods = {
       return null;
     }
   },
+  restoreCharacterExportFormat() {
+    const saved = readCharacterExportFormat(localStorage, this.user);
+    if (saved) this.characterExportFormat = saved;
+  },
+  saveCharacterExportFormat() {
+    writeCharacterExportFormat(localStorage, this.user, this.characterExportFormat);
+  },
+  selectCharacterExportFormat(format) {
+    if (!this.characterExportOptions.some(option => option.value === format)) return;
+    this.characterExportFormat = format;
+  },
   async exportCharacter(format) {
-    if (!this.selectedCharacter || this.characterExporting) return;
+    const character = this.selectedCharacter;
+    if (!character || this.characterExporting) return;
     this.characterExporting = true;
     try {
-      const data = await httpApi.characterExport(this.selectedCharacter.id);
-      const card = data.card;
-      const name = characterCardName(card);
-      if (format === 'json') {
-        const blob = new Blob([`${JSON.stringify(card, null, 2)}\n`], { type: 'application/json' });
-        downloadBlob(blob, characterFileName(name, 'json'));
-      } else {
-        const blob = await characterCardPng(card, this.selectedCharacter.avatarUrl);
-        downloadBlob(blob, characterFileName(name, 'png'));
+      if (format === 'json' || format === 'png') {
+        const data = await httpApi.characterExport(character.id);
+        const card = applyCharacterExportSpec(data.card, this.uiSettings?.cardExportSpec);
+        const name = characterCardName(card);
+        if (format === 'json') {
+          const blob = new Blob([`${JSON.stringify(card, null, 2)}\n`], { type: 'application/json' });
+          downloadBlob(blob, characterFileName(name, 'json'));
+        } else {
+          const blob = await characterCardPng(card, character.avatarUrl);
+          downloadBlob(blob, characterFileName(name, 'png'));
+        }
+        return;
       }
+      const file = await httpApi.characterExportFormat(character.id, format);
+      downloadBlob(file.blob, file.filename || characterFileName(character.name, format));
     } catch (error) {
       this.showError(error.message, 'Export failed');
     } finally {
@@ -962,6 +1070,21 @@ export const charactersMethods = {
     if (this.selectedCharacter && character && this.selectedCharacter.id !== character.id && !this.confirmDiscardCharacterEdit()) return;
     return runExclusiveChatAction(this, { scope: 'navigation', allowLoading: true }, () => performSelectCharacter(this, character, openFirst, options));
   },
+  async loadCharacterAssets(characterId) {
+    if (!characterId) return new Map();
+    try {
+      const data = await httpApi.characterAssets(characterId);
+      const assets = Array.isArray(data?.assets) ? data.assets : [];
+      const map = new Map();
+      for (const asset of assets) {
+        if (!asset || typeof asset.uri !== 'string' || !asset.uri || typeof asset.path !== 'string' || !asset.path) continue;
+        map.set(asset.uri, asset);
+      }
+      return map;
+    } catch {
+      return new Map();
+    }
+  },
   async ensureCharacterCard() {
     if (this.characterCard && this.characterCard.id === this.selectedCharacter.id) {
       return this.characterCard;
@@ -974,11 +1097,51 @@ export const charactersMethods = {
     if (this.extensionBusy || this.cardImporting) return;
     this.$refs.cardImportInput?.click();
   },
+  characterImportSummaryMode() {
+    const value = this.uiSettings?.cardImportShowSummary;
+    return isValidCoreSettingValue('cardImportShowSummary', value) ? value : coreDefault('cardImportShowSummary');
+  },
+  showCharacterImportSummary(summary, mode = 'warnings') {
+    if (mode === 'never' || !summary || typeof summary !== 'object') return false;
+    const warnings = [
+      ...summaryMediaSkippedParts(summary.media),
+      ...summaryExtraWarnings(summary)
+    ];
+    if (mode === 'warnings' && warnings.length === 0) return false;
+    const message = importSummaryMessage(summary);
+    if (!message) return false;
+    this.showToast({
+      type: 'info',
+      title: warnings.length > 0 ? 'Card imported with warnings' : 'Card imported',
+      message
+    });
+    return true;
+  },
   async importCharacterFile(file, options = {}) {
-    const data = await httpApi.importCharacter(file);
+    let data;
+    try {
+      data = await httpApi.importCharacter(file, { duplicatePolicy: options.duplicatePolicy });
+    } catch (error) {
+      const askDuplicate = this.uiSettings?.cardImportDuplicateNames === 'ask';
+      if (error.status === 409 && !options.duplicatePolicy && askDuplicate) {
+        if (!window.confirm(`${error.serverMessage || 'A character with this name already exists.'} Import it as a copy?`)) return null;
+        data = await httpApi.importCharacter(file, { duplicatePolicy: 'rename' });
+      } else {
+        throw error;
+      }
+    }
+    const summaryMode = this.characterImportSummaryMode();
+    if (options.summary !== false && summaryMode !== 'never') {
+      this.showCharacterImportSummary(data.character?.importSummary, summaryMode);
+    }
     await this.loadCharacters();
     const created = await this.characterById(data.character.id);
-    if (options.select !== false && created) await this.selectCharacter(created, true);
+    if (options.select !== false && created && this.uiSettings?.cardImportOpenAfterImport !== false) {
+      await this.selectCharacter(created, true);
+    }
+    if (created && data.character?.importSummary) {
+      return { ...created, importSummary: data.character.importSummary };
+    }
     return created ?? data.character;
   },
   async importCard(event) {
@@ -1033,6 +1196,34 @@ export const charactersMethods = {
 };
 
 export const charactersComputed = {
+  characterExportFormats() {
+    return declaredCharacterExportFormats.slice().sort(byDeclaredOrder);
+  },
+  characterExportOptions() {
+    return [
+      { value: 'png', label: 'PNG', title: 'Export as PNG' },
+      { value: 'json', label: 'JSON', title: 'Export as JSON' },
+      ...this.characterExportFormats.map(format => ({
+        value: format.id,
+        label: format.label,
+        title: format.title
+      }))
+    ];
+  },
+  characterExportSelectedFormat() {
+    const options = this.characterExportOptions;
+    return options.some(option => option.value === this.characterExportFormat)
+      ? this.characterExportFormat
+      : options[0].value;
+  },
+  characterImportAccept() {
+    const values = ['image/png', 'application/json', '.png', '.json'];
+    for (const format of characterImportFormats) {
+      for (const extension of format.extensions) values.push(extension);
+      for (const mime of format.mimeTypes) values.push(mime);
+    }
+    return [...new Set(values)].join(',');
+  },
   characterCountLabel() {
     const suffix = this.characterSource === 'deleted' ? ' deleted' : '';
     const total = this.characterTotal === this.characterAllTotal
@@ -1209,7 +1400,12 @@ export const charactersComputed = {
     const resolveAssetImage = this.markdownAssetImageResolver(
       this.selectedGreetingImages,
       image => this.greetingImageSrc(image),
-      { disabled: !this.greetingCanEditImages(), openControl: false }
+      {
+        disabled: !this.greetingCanEditImages(),
+        openControl: false,
+        fallbackAssets: this.characterAssets,
+        fallbackSource: image => this.greetingImageSrc(image)
+      }
     );
     const tools = new Map();
     for (const tool of this.inlineTools) {
@@ -1351,6 +1547,9 @@ export const charactersWatch = {
     }
     this.saveCharacterListPrefs();
     this.scheduleCharacterLoad();
+  },
+  characterExportFormat() {
+    this.saveCharacterExportFormat();
   },
   characterEditForm: {
     deep: true,

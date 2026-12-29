@@ -46,6 +46,8 @@ const { compile } = await import('vue');
 const { readFile } = await import('node:fs/promises');
 const AsyncSelect = (await import('../public/components/async-select.js')).default;
 const EditablePicker = (await import('../public/components/editable-picker.js')).default;
+const SplitButton = (await import('../public/components/split-button.js')).default;
+const { normalizeSplitButtonOptions, selectedSplitButtonOption } = await import('../public/components/split-button.js');
 const RequestParameterControl = (await import('../public/components/request-parameter-control.js')).default;
 const RequestParameterField = (await import('../public/components/request-parameter-field.js')).default;
 const SettingsControl = (await import('../public/components/settings-control.js')).default;
@@ -68,16 +70,35 @@ const settingsView = await readFile(new URL('../public/views/settings.html', imp
 const messagesView = await readFile(new URL('../public/views/chat/messages.html', import.meta.url), 'utf8');
 const greetingsView = await readFile(new URL('../public/views/character/greetings.html', import.meta.url), 'utf8');
 const settingsPanelViews = await Promise.all(
-  ['interface', 'fonts', 'chat', 'chats', 'buttons', 'shortcuts', 'characters', 'toast', 'context', 'tools', 'routing'].map(
+  ['interface', 'fonts', 'chat', 'chats', 'buttons', 'shortcuts', 'characters', 'card-import', 'card-export', 'toast', 'context', 'tools', 'routing'].map(
     name => readFile(new URL(`../public/views/settings/${name}.html`, import.meta.url), 'utf8')
   )
 );
 const connectionsFormView = await readFile(new URL('../public/views/connections/form.html', import.meta.url), 'utf8');
 
 test('compiles the generated settings component templates', () => {
-  for (const component of [AsyncSelect, EditablePicker, RequestParameterControl, RequestParameterField, SettingsControl, SettingsFields, SettingHelp, ExtensionSettingsPanel, SecretField, LlmRoutingTable, ImagegenProfiles, ShortcutRecorder, PromptProgress, GreetingMedia]) {
+  for (const component of [AsyncSelect, EditablePicker, SplitButton, RequestParameterControl, RequestParameterField, SettingsControl, SettingsFields, SettingHelp, ExtensionSettingsPanel, SecretField, LlmRoutingTable, ImagegenProfiles, ShortcutRecorder, PromptProgress, GreetingMedia]) {
     assert.doesNotThrow(() => compile(component.template));
   }
+});
+
+test('normalizes split button options and resolves the selected option', () => {
+  const options = normalizeSplitButtonOptions([
+    { value: 'png', label: 'PNG', title: 'Export as PNG' },
+    { id: 'charx', label: 'CHARX' },
+    { value: 'charx', label: 'DUPLICATE' },
+    { value: 'png', label: 'PNG DUPLICATE' },
+    { value: '' },
+    'json'
+  ]);
+  assert.deepEqual(options, [
+    { value: 'png', label: 'PNG', title: 'Export as PNG' },
+    { value: 'charx', label: 'CHARX', title: 'CHARX' },
+    { value: 'json', label: 'json', title: 'json' }
+  ]);
+  assert.equal(selectedSplitButtonOption(options, 'charx').label, 'CHARX');
+  assert.equal(selectedSplitButtonOption(options, 'missing').value, 'png');
+  assert.equal(selectedSplitButtonOption([], 'png'), null);
 });
 
 test('compiles the bookquotes settings panel', () => {
@@ -118,6 +139,18 @@ test('compiles the settings views', () => {
   for (const view of settingsPanelViews) {
     assert.doesNotThrow(() => compile(view));
   }
+});
+
+test('renders segmented boolean settings as field cards', () => {
+  const field = {
+    type: 'boolean',
+    control: 'segmented',
+    options: [{ id: false, label: 'Keep original' }, { id: true, label: 'Downscale' }]
+  };
+  assert.equal(SettingsFields.methods.fieldTag(field), 'div');
+  assert.equal(SettingsFields.methods.fieldTag({ type: 'boolean' }), 'label');
+  assert.equal(SettingsControl.computed.useSegmented.call({ field, options: [] }), true);
+  assert.equal(SettingsControl.computed.useSegmented.call({ field: { type: 'boolean' }, options: [] }), false);
 });
 
 test('compiles control branches with expressions joined by and', () => {

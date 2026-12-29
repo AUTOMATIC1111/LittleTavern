@@ -59,6 +59,15 @@ What carries over:
 - SillyTavern JSONL chats through import and export. Import keeps swipes, `extra`, `chat_metadata`, and unknown
   legacy fields; export writes SillyTavern JSONL and flags lossy swipes.
 - PNG and JSON character cards, including V2 cards, embedded character books, and SillyTavern depth prompts.
+- Light `.charx` imports and exports through the bundled Charx extension: standard card fields, main icon avatar,
+  cleaned lorebook entries, and bundled PNG, JPEG, and WebP card assets available through canonical `embeded://`
+  markdown image links. Static Risu image tags are converted to that markdown form on import. `.charx` export writes
+  a CCv3 card archive with the avatar, all stored card assets using their canonical asset paths, greeting images
+  either inlined as bundled assets with Little Tavern metadata or stripped, optional Risu image tags, and either a
+  standard ZIP or avatar-prefixed archive layout. Card import settings control upload limits, disabled lorebook
+  entries, duplicate names, post-import selection, and media skip summaries; the Charx import panel controls archive
+  and image size limits, unused media policy, and Risu tag rewriting. Card export settings control the PNG and JSON
+  card spec and host the Charx export panel for greeting images, Risu image tags, and archive layout.
 - JSON lorebooks.
 - prompt presets, imported into context builders.
 - text completion instruct templates.
@@ -73,5 +82,8 @@ What does not carry over:
   provenance.
 - Context builders are not the same format as SillyTavern's prompt manager or advanced formatting templates.
   Builder import/export converts SillyTavern presets, but prompt manager fields and preset layout are not shared.
-- Little Tavern parses PNG and JSON character cards. Other card formats supported by SillyTavern, such as CHARX and
-  YAML, are not imported.
+- Little Tavern parses PNG, JSON, and `.charx` character cards, and exports PNG, JSON, and `.charx`. CHARX import
+  skips Risu runtime features: the `module.risum` payload, RPack decoding, CBS macros, regex scripts, Lua triggers,
+  `backgroundHTML`, variables, interactive buttons, lorebook folders, `@@dont_activate` data entries, and unsupported
+  bundled asset formats. CHARX export does not recreate those Risu runtime features, `module.risum`, or `x_meta`.
+  Other card formats such as YAML are not imported.

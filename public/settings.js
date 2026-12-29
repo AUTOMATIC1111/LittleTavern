@@ -281,6 +281,111 @@ const definitions = [
     description: 'Show the rendered Creator\'s notes preview with markdown, HTML, and CSS.'
   },
   {
+    pinId: 'card-export:cardExportSpec',
+    category: 'card-export',
+    path: 'cardExportSpec',
+    type: 'enum',
+    control: 'segmented',
+    label: 'Exported card spec',
+    default: 'keep',
+    description: 'Which character card spec PNG and JSON exports write. .charx export always writes CCv3.',
+    keywords: 'card export spec version v2 v3 ccv2 ccv3 character png json charx',
+    options: [
+      { id: 'keep', label: 'Keep stored', description: 'Write PNG and JSON exports with the spec the character is stored with.' },
+      { id: 'ccv2', label: 'CCv2', description: 'Write chara_card_v2 character cards.' },
+      { id: 'ccv3', label: 'CCv3', description: 'Write chara_card_v3 character cards.' }
+    ]
+  },
+  {
+    pinId: 'card-import:cardImportMaxCardMb',
+    category: 'card-import',
+    path: 'cardImportMaxCardMb',
+    type: 'integer',
+    label: 'Max card file size',
+    min: 1,
+    max: 1024,
+    step: 1,
+    unit: 'MB',
+    default: 32,
+    description: 'Maximum upload size for PNG and JSON character cards.',
+    keywords: 'card import limit cap maximum size megabytes png json chat'
+  },
+  {
+    pinId: 'card-import:cardImportResizeAvatar',
+    category: 'card-import',
+    path: 'cardImportResizeAvatar',
+    type: 'boolean',
+    control: 'segmented',
+    label: 'Avatar resizing',
+    default: true,
+    description: 'How imported card avatars are stored.',
+    keywords: 'card import avatar resize downscale image dimensions',
+    options: [
+      { id: false, label: 'Keep original images', description: 'Store the uploaded avatar unchanged.' },
+      { id: true, label: 'Downscale to 512x1024', description: 'Fit imported avatars into a 512 by 1024 box when image resizing is available.' }
+    ]
+  },
+  {
+    pinId: 'card-import:cardImportKeepDisabledLorebook',
+    category: 'card-import',
+    path: 'cardImportKeepDisabledLorebook',
+    type: 'boolean',
+    control: 'segmented',
+    label: 'Disabled lorebook entries',
+    default: true,
+    description: 'What to do with disabled entries from the character book.',
+    keywords: 'card import lorebook entries disabled enabled skip filter',
+    options: [
+      { id: true, label: 'Keep as disabled', description: 'Import disabled entries and keep them disabled.' },
+      { id: false, label: 'Skip on import', description: 'Leave disabled entries out of the imported character book.' }
+    ]
+  },
+  {
+    pinId: 'card-import:cardImportOpenAfterImport',
+    category: 'card-import',
+    path: 'cardImportOpenAfterImport',
+    type: 'boolean',
+    control: 'segmented',
+    label: 'After import',
+    default: true,
+    description: 'What happens after a card imports successfully.',
+    keywords: 'card import open select character after import switch',
+    options: [
+      { id: true, label: 'Open the character', description: 'Select the imported character and open its latest chat when Restore last chat is on.' },
+      { id: false, label: 'Keep current view', description: 'Do not switch away from the current character or view after importing.' }
+    ]
+  },
+  {
+    pinId: 'card-import:cardImportDuplicateNames',
+    category: 'card-import',
+    path: 'cardImportDuplicateNames',
+    type: 'enum',
+    label: 'Duplicate character names',
+    default: 'rename',
+    description: 'What to do when an imported card has the same name as an existing character.',
+    keywords: 'card import duplicate name conflict rename ask replace',
+    options: [
+      { id: 'rename', label: 'Rename duplicate', description: 'Keep both characters and add a numeric suffix to the imported one.' },
+      { id: 'ask', label: 'Ask before importing', description: 'Ask whether to import the card as a copy when a character with the same name already exists.' }
+    ]
+  },
+  {
+    pinId: 'card-import:cardImportShowSummary',
+    category: 'card-import',
+    path: 'cardImportShowSummary',
+    type: 'enum',
+    control: 'segmented',
+    label: 'Show import summary toast',
+    default: 'warnings',
+    description: 'When to show a toast summarizing the imported card, including greetings, lorebook entries, tokens, avatar, and bundled media.',
+    keywords: 'card import summary toast media tokens greetings lorebook avatar skipped unsupported limit unused',
+    options: [
+      { id: 'always', label: 'Always', description: 'Show an import summary toast after every import.' },
+      { id: 'warnings', label: 'Only with warnings', description: 'Show an import summary toast only when the import has warnings, such as skipped media.' },
+      { id: 'never', label: 'Never', description: 'Never show an import summary toast.' }
+    ]
+  },
+  {
     pinId: 'context:lorebooksEnabled',
     category: 'context',
     path: 'lorebooksEnabled',

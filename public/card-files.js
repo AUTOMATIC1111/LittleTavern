@@ -1,6 +1,7 @@
 import { isPlainObject } from './primitives.js';
 import { CONTEXT_FORMAT, CONTEXT_VERSION } from './context.js';
 import { isSillyTavernPreset } from './sillytavern-preset.js';
+import { characterImportFormats } from './extension-core/imports.js';
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const TEXT_CHUNKS = new Set(['tEXt', 'zTXt', 'iTXt']);
@@ -64,8 +65,19 @@ export function isJsonFile(file) {
   return file?.type === 'application/json' || file?.type === 'text/json' || /\.json$/i.test(String(file?.name ?? ''));
 }
 
+function hasDeclaredCharacterImportHint(file) {
+  const name = String(file?.name ?? '').trim().toLowerCase();
+  const type = String(file?.type ?? '').split(';')[0].trim().toLowerCase();
+  const hasExtension = /\.[^./\\]+$/.test(name);
+  return characterImportFormats.some(format => (
+    (name && format.extensions.some(extension => name.endsWith(extension)))
+    || (!hasExtension && type && format.mimeTypes.includes(type))
+  ));
+}
+
 export async function looksLikeCharacterCard(file) {
   if (!file) return false;
+  if (hasDeclaredCharacterImportHint(file)) return true;
 
   if (isPngFile(file)) {
     const bytes = new Uint8Array(await file.arrayBuffer());

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { resizeAvatar, resizeAvatarInfo } from '../lib/avatar-resize.js';
+import { inspectAvatarInfo, resizeAvatar, resizeAvatarInfo } from '../lib/avatar-resize.js';
 
 function fakeSharp(metadata, options = {}) {
   const calls = [];
@@ -82,14 +82,46 @@ test('reports the dimensions of the resized avatar', async () => {
   assert.deepEqual(result, {
     buffer: Buffer.from('resized-avatar'),
     width: 512,
-    height: 722
+    height: 722,
+    originalWidth: 2800,
+    originalHeight: 3945,
+    resized: true
   });
 });
 
 test('reports the view dimensions of an avatar that is left untouched', async () => {
   const buffer = Buffer.from('original');
   const result = await resizeAvatarInfo(buffer, fakeSharp({ width: 800, height: 400, orientation: 6, format: 'jpeg' }));
-  assert.deepEqual(result, { buffer, width: 400, height: 800 });
+  assert.deepEqual(result, {
+    buffer,
+    width: 400,
+    height: 800,
+    originalWidth: 400,
+    originalHeight: 800,
+    resized: false
+  });
+});
+
+test('inspects avatar dimensions without resizing', async () => {
+  const buffer = Buffer.from('original');
+  const sharp = fakeSharp({ width: 2800, height: 3945, format: 'png' });
+  assert.deepEqual(await inspectAvatarInfo(buffer, sharp), {
+    buffer,
+    width: 2800,
+    height: 3945,
+    originalWidth: 2800,
+    originalHeight: 3945,
+    resized: false
+  });
+  assert.deepEqual(sharp.calls, []);
+  assert.deepEqual(await inspectAvatarInfo(buffer, null), {
+    buffer,
+    width: null,
+    height: null,
+    originalWidth: null,
+    originalHeight: null,
+    resized: false
+  });
 });
 
 test('uses JPEG for unknown avatar formats', async () => {

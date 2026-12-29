@@ -10,8 +10,10 @@ const previousExtensionDirs = process.env.TAVERN_EXTENSION_DIRS;
 const extrasRoot = path.join(root, 'desktop-extensions');
 const extraExtension = path.join(extrasRoot, 'group', 'desktop-ui');
 const overrideExtension = path.join(extrasRoot, 'notes');
+const exportClashExtension = path.join(extrasRoot, 'export-clash');
 await fs.mkdir(extraExtension, { recursive: true });
 await fs.mkdir(overrideExtension, { recursive: true });
+await fs.mkdir(exportClashExtension, { recursive: true });
 await fs.writeFile(path.join(extraExtension, 'manifest.json'), JSON.stringify({
   name: 'Desktop UI',
   version: '1.2.3',
@@ -21,6 +23,12 @@ await fs.writeFile(path.join(extraExtension, 'style.css'), '.desktop-ui-root { c
 await fs.writeFile(path.join(overrideExtension, 'manifest.json'), JSON.stringify({
   name: 'Overridden notes',
   version: '9.9.9'
+}));
+await fs.writeFile(path.join(exportClashExtension, 'manifest.json'), JSON.stringify({
+  name: 'Export Clash',
+  characterExports: [
+    { id: 'charx', label: 'CLASH', order: 20 }
+  ]
 }));
 
 process.env.TAVERN_STORAGE = path.join(root, 'storage');
@@ -53,6 +61,12 @@ test('default repository extensions win duplicate ids across roots', async () =>
   assert.equal(notes.name, 'Notes');
   assert.equal(notes.root, extensions.EXTENSIONS_ROOT);
   assert.equal((await extensions.listExtensions(user)).some(item => item.id === 'desktop-ui'), true);
+});
+
+test('publishes only the owning declaration for a character export format', async () => {
+  const list = await extensions.listExtensions(user);
+  assert.deepEqual(list.find(item => item.id === 'charx').characterExports.map(item => item.id), ['charx']);
+  assert.deepEqual(list.find(item => item.id === 'export-clash').characterExports, []);
 });
 
 test('reads extra root extension styles through the manifest root', async () => {

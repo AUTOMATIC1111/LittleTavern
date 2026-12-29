@@ -15,7 +15,7 @@ function componentLike(value) {
   return Boolean(value) && (typeof value === 'object' || typeof value === 'function');
 }
 
-function normalizeOptions(options) {
+function normalizeOptions(options, booleanField = false) {
   if (options === undefined) return [];
   if (!Array.isArray(options)) throw new Error('Setting field options must be an array');
   if (options.length > 100) throw new Error('Setting field has too many options');
@@ -25,7 +25,10 @@ function normalizeOptions(options) {
       throw new Error('Setting field option must be an object');
     }
     const id = option.id === undefined ? option.value : option.id;
-    if (!(typeof id === 'string' || typeof id === 'number') || id === '') {
+    const validId = booleanField
+      ? typeof id === 'boolean'
+      : (typeof id === 'string' || typeof id === 'number') && id !== '';
+    if (!validId) {
       throw new Error('Setting field option id is required');
     }
     if (typeof option.label !== 'string' || !option.label.trim()) {
@@ -68,9 +71,22 @@ export function normalizeFieldDescriptors(fields) {
     }
     const type = field.type === undefined ? 'text' : field.type;
     if (!FIELD_TYPES.has(type)) throw new Error(`Unknown setting field type: ${type}`);
-    const options = normalizeOptions(field.options);
+    const options = normalizeOptions(field.options, type === 'boolean');
     if (type === 'enum' && options.length === 0) {
       throw new Error(`Setting field options are required for ${field.path}`);
+    }
+    if (type === 'boolean' && options.length > 0) {
+      if (options.length !== 2
+        || !options.some(option => option.id === true)
+        || !options.some(option => option.id === false)) {
+        throw new Error(`Boolean setting field options must define true and false: ${field.path}`);
+      }
+      if (field.control !== undefined && field.control !== 'segmented') {
+        throw new Error(`Boolean setting field options require segmented control: ${field.path}`);
+      }
+    }
+    if (type === 'boolean' && field.control === 'segmented' && options.length === 0) {
+      throw new Error(`Segmented boolean setting field options are required for ${field.path}`);
     }
     if (type === 'custom' && !field.panelControl && !field.quickControl) {
       throw new Error(`Setting field custom control is required for ${field.path}`);
@@ -114,14 +130,16 @@ export function normalizeFieldDescriptors(fields) {
         throw new Error(`Setting field ${key} must be a string: ${field.path}`);
       }
     }
-    return Object.freeze({
+    const normalized = {
       ...field,
       type,
       options,
       order: field.order === undefined ? 0 : field.order,
       canPin: field.canPin !== false && field.secret !== true,
       slider: type === 'number' || type === 'integer' ? field.slider !== false : false
-    });
+    };
+    if (type === 'boolean' && options.length > 0) normalized.control = 'segmented';
+    return Object.freeze(normalized);
   });
 }
 

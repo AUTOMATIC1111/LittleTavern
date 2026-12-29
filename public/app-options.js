@@ -185,6 +185,7 @@ export const appOptions = {
       followChatEnd: true,
       chatScrollDistance: 0,
       characterCard: null,
+      characterAssets: new Map(),
       characterLorebook: null,
       characterLorebookOriginal: null,
       draftMessage: '',
@@ -252,6 +253,7 @@ export const appOptions = {
       characterEditSaving: false,
       characterEditLoading: false,
       characterExporting: false,
+      characterExportFormat: 'png',
       characterEditTab: 'main',
       characterGreetingIndex: 0,
       characterGreetingEditing: false,
@@ -358,6 +360,8 @@ export const appOptions = {
         { id: 'tabs', group: 'main', label: 'Tabs', keywords: 'tabs top tabs topbar left right middle dropdown hide hidden order layout mobile logout overflow' },
         { id: 'shortcuts', group: 'main', label: 'Shortcuts', keywords: 'shortcuts keyboard keys keybindings bindings hotkeys rebind record combination' },
         { id: 'characters', group: 'main', label: 'Characters', keywords: 'characters character list page size paging per page notes html preview render' },
+        { id: 'card-import', group: 'main', label: 'Card import', keywords: 'card cards import archive media image images assets unused discard keep limits max size count' },
+        { id: 'card-export', group: 'main', label: 'Card export', keywords: 'card cards export spec version v2 v3 ccv2 ccv3 character png json charx archive greeting images inline strip risu tags avatar prefix zip' },
         { id: 'context', group: 'main', label: 'Context', keywords: 'context merge system role sections prompt builder lorebook lorebooks cache protection disruptive positioning depth insertion reasoning send back tokens' },
         { id: 'tools', group: 'main', label: 'Tools', keywords: 'tools tool calling function calls inline macros fallbacks' },
         { id: 'routing', group: 'main', label: 'Model routing', keywords: 'model routing request types connections connection override auxiliary' },
@@ -776,32 +780,48 @@ export const appOptions = {
       if (this.handleShortcutKeydown(event)) event.preventDefault();
     },
     markdownAssetImageResolver(images, sourceForImage, options = {}) {
-      const { disabled = false, openControl = true } = options;
+      const {
+        disabled = false,
+        openControl = true,
+        fallbackAssets = null,
+        fallbackSource = null
+      } = options;
       const map = new Map();
       for (const image of Array.isArray(images) ? images : []) {
         if (typeof image?.assetUri === 'string' && image.assetUri) map.set(image.assetUri, image);
       }
-      if (map.size === 0) return null;
+      const fallback = fallbackAssets instanceof Map && fallbackAssets.size > 0 ? fallbackAssets : null;
+      if (map.size === 0 && !fallback) return null;
       return assetUri => {
         const image = map.get(assetUri);
-        if (!image) return null;
-        const src = sourceForImage(image);
+        if (image) {
+          const src = sourceForImage(image);
+          if (!src) return null;
+          return {
+            src,
+            fullsize: image.fullsize === true,
+            modelVisible: image.modelVisible === true,
+            modelControl: this.visionSupported === true,
+            openControl,
+            disabled
+          };
+        }
+        const asset = fallback?.get(assetUri);
+        if (!asset) return null;
+        const src = typeof fallbackSource === 'function' ? fallbackSource(asset) : '';
         if (!src) return null;
-        return {
-          src,
-          fullsize: image.fullsize === true,
-          modelVisible: image.modelVisible === true,
-          modelControl: this.visionSupported === true,
-          openControl,
-          disabled
-        };
+        return { src, static: true };
       };
     },
     messageAssetImageResolver(message) {
       return this.markdownAssetImageResolver(
         messageImageRecords(message),
         image => this.messageImageSrc(image),
-        { disabled: this.messageImageActionsDisabled() }
+        {
+          disabled: this.messageImageActionsDisabled(),
+          fallbackAssets: this.characterAssets,
+          fallbackSource: image => this.characterAssetImageSrc(image)
+        }
       );
     },
     renderMarkdown(text, options = {}) {
@@ -1251,6 +1271,7 @@ export const appOptions = {
           warmChatFonts().catch(() => {});
           this.restorePanelState();
           this.restoreCharacterListPrefs();
+          this.restoreCharacterExportFormat();
           const charactersLoaded = this.loadCharacters();
           charactersLoaded.catch(() => {});
           const autoLoadLastChat = this.uiSettings.autoLoadLastChat === true;

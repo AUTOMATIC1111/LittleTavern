@@ -29,6 +29,7 @@ export async function performSelectCharacter(app, character, openFirst = false, 
   app.saveChatDraft();
   app.rememberLogprobTokens();
   rememberChatCharacter(app);
+  app.characterAssets = new Map();
   if (character.deleted) {
     app.clearSelection();
     app.error = '';
@@ -80,7 +81,10 @@ export async function performSelectCharacter(app, character, openFirst = false, 
     app.chatPanelOpen = true;
   }
   try {
+    const assetsPromise = app.loadCharacterAssets(character.id);
     await app.loadChats(character);
+    const assets = await assetsPromise;
+    if (app.selectedCharacter?.id === character.id) app.characterAssets = assets;
     let opened = false;
     if (preferredChatRef) {
       const preferred = app.chats.find(chat => !chat.error

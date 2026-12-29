@@ -6,13 +6,13 @@
           <span class="drag-handle quick-drag" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
           <div class="quick-entry-body">
             <div class="quick-entry-head">
-              <label v-if="entry.kind === 'core' && entry.setting.type === 'boolean'" class="quick-check">
+              <label v-if="entry.kind === 'core' && entry.setting.type === 'boolean' && entry.setting.control !== 'segmented'" class="quick-check">
                 <input type="checkbox" :checked="entry.value === true" :disabled="entry.disabled" :aria-label="entry.label" @change="setQuickCore(entry, $event.target.checked)">
                 <span class="quick-entry-title">
                   <span class="quick-entry-label"><template v-if="entry.description && settingExplanationMode === 'question'">{{ entry.head }}<span class="setting-help-tail">{{ entry.tail }}<setting-help :text="entry.description" :label="entry.label"></setting-help></span></template><template v-else>{{ entry.label }}</template></span>
                 </span>
               </label>
-              <label v-else-if="entry.kind === 'extension' && entry.field.type === 'boolean'" class="quick-check">
+              <label v-else-if="entry.kind === 'extension' && entry.field.type === 'boolean' && entry.field.control !== 'segmented'" class="quick-check">
                 <input type="checkbox" :checked="entry.value === true" :disabled="entry.disabled" :aria-label="entry.label" @change="setQuickExtension(entry, $event.target.checked)">
                 <span class="quick-entry-title">
                   <span class="quick-entry-label"><template v-if="entry.description && settingExplanationMode === 'question'">{{ entry.head }}<span class="setting-help-tail">{{ entry.tail }}<setting-help :text="entry.description" :label="entry.label"></setting-help></span></template><template v-else>{{ entry.label }}</template></span>
@@ -27,12 +27,13 @@
               <quick-pin :setting-id="entry.id" :label="entry.label"></quick-pin>
             </div>
             <small v-if="entry.description && settingExplanationMode === 'below'" class="quick-entry-description">{{ entry.description }}</small>
-            <template v-if="entry.kind === 'core' && entry.setting.type !== 'boolean'">
+            <template v-if="entry.kind === 'core' && (entry.setting.type !== 'boolean' || entry.setting.control === 'segmented')">
               <segmented-control v-if="entry.setting.type === 'enum'" :model-value="entry.value" :options="entry.setting.options" :label="entry.label" :disabled="entry.disabled" class="quick-segmented" @update:model-value="setQuickCore(entry, $event)"></segmented-control>
+              <segmented-control v-else-if="entry.setting.type === 'boolean'" :model-value="entry.value === true" :options="entry.setting.options" :label="entry.label" :disabled="entry.disabled" class="quick-segmented" @update:model-value="setQuickCore(entry, $event)"></segmented-control>
               <slider-input v-else-if="entry.setting.slider" :model-value="entry.value" :min="entry.setting.min" :max="entry.setting.max" :step="entry.setting.step" :input-label="entry.label" :disabled="entry.disabled" @update:model-value="setQuickCore(entry, $event)"></slider-input>
               <input v-else type="number" :min="entry.setting.min" :max="entry.setting.max" :step="entry.setting.step" :value="entry.value" :disabled="entry.disabled" :aria-label="entry.label" @change="commitQuickCore(entry, $event)">
             </template>
-            <settings-control v-else-if="entry.kind === 'extension' && entry.field.type !== 'boolean'" :field="entry.field" :value="entry.value" :settings="entry.settings" :disabled="entry.disabled" surface="quick" @update:model-value="setQuickExtension(entry, $event)"></settings-control>
+            <settings-control v-else-if="entry.kind === 'extension' && (entry.field.type !== 'boolean' || entry.field.control === 'segmented')" :field="entry.field" :value="entry.value" :settings="entry.settings" :disabled="entry.disabled" surface="quick" @update:model-value="setQuickExtension(entry, $event)"></settings-control>
             <select v-else-if="entry.kind === 'selection'" class="quick-select" :value="entry.value" :aria-label="entry.label" @change="setQuickSelection(entry, $event)">
               <option v-for="option in entry.options" :key="option.id" :value="option.id">{{ option.label }}</option>
             </select>

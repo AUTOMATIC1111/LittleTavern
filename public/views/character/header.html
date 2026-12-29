@@ -36,14 +36,15 @@
     <div class="character-edit-actions editor-actions">
       <span class="badge badge-filled character-id" :title="selectedCharacter.id">ID: {{ selectedCharacter.id }}</span>
       <template v-if="!selectedCharacter.deleted">
-        <button type="button" class="btn btn-secondary character-export-button" title="Export as PNG" aria-label="Export as PNG" :disabled="extensionBusy || characterEditSaving || characterEditLoading || characterExporting" @click="exportCharacter('png')">
-          PNG
-          <span class="icon icon-character-export" aria-hidden="true"></span>
-        </button>
-        <button type="button" class="btn btn-secondary character-export-button" title="Export as JSON" aria-label="Export as JSON" :disabled="extensionBusy || characterEditSaving || characterEditLoading || characterExporting" @click="exportCharacter('json')">
-          JSON
-          <span class="icon icon-character-export" aria-hidden="true"></span>
-        </button>
+        <split-button
+          :options="characterExportOptions"
+          :model-value="characterExportSelectedFormat"
+          icon="icon-character-export"
+          menu-label="Choose export format"
+          :disabled="extensionBusy || characterEditSaving || characterEditLoading || characterExporting"
+          @update:model-value="selectCharacterExportFormat"
+          @action="exportCharacter"
+        ></split-button>
         <icon-button
           icon="icon-delete"
           label="Delete character"

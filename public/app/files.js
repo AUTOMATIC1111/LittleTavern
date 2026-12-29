@@ -30,11 +30,14 @@ export const filesMethods = {
     });
 
     const importCharacterCard = async file => {
-      const character = await this.importCharacterFile(file);
+      const character = await this.importCharacterFile(file, { summary: false });
+      if (!character) return null;
+      const summaryMode = this.characterImportSummaryMode();
+      if (summaryMode !== 'never' && this.showCharacterImportSummary(character.importSummary, summaryMode)) return null;
       return {
         type: 'info',
         title: 'Character imported',
-        message: character?.name || file.name
+        message: character.name || file.name
       };
     };
 
