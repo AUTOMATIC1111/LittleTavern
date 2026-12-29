@@ -3,6 +3,7 @@ import { appOptions } from './app-options.js';
 import { installUiErrorHandlers } from './ui-errors.js';
 import { installCodeBlockActions } from './code-blocks.js';
 import { installAssetImageActions } from './asset-image-actions.js';
+import { markdownHtmlDirective } from './markdown-dom.js';
 import { autosizeLimit } from './autosize.js';
 import { api as extensionApi } from './api.js';
 import { startExtensions } from './extension-core/loader.js';
@@ -134,6 +135,8 @@ const NOTES_PREVIEW_STYLES = `
   border: 1px solid var(--border);
 }
 `;
+
+app.directive('markdown-html', markdownHtmlDirective);
 
 app.directive('notes-preview', {
   mounted(element, binding) {

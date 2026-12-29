@@ -177,7 +177,6 @@
 .message-image:focus-within .message-image-model,
 .message-image:hover .message-image-inline,
 .message-image:focus-within .message-image-inline,
-.message-image-fullsize.active,
 .message-image-model.active {
   opacity: 1;
   pointer-events: auto;

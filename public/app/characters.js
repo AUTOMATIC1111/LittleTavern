@@ -176,6 +176,8 @@ function startInlineEdit(vm, event, options) {
     : null;
   vm[options.editingKey] = true;
   vm.$nextTick(() => {
+    const field = vm.$refs[options.inputRef];
+    if (field && typeof field.autosize === 'function') field.autosize();
     requestAnimationFrame(() => {
       const input = vm.$refs[options.inputRef];
       if (!input) return;

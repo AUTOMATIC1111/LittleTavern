@@ -27,59 +27,56 @@
   </reorderable-list>
   <div class="greeting-preview">
     <article class="message" :data-greeting-index="characterGreetingIndex">
-      <template v-if="characterGreetingEditing">
-        <div class="message-gutter">
-          <span class="avatar" :class="{ 'avatar-image': selectedCharacter.hasAvatar }" aria-hidden="true">
-            <img v-if="selectedCharacter.hasAvatar" :src="selectedCharacter.avatarUrl" :style="avatarImageStyle(selectedCharacter)" @load="rememberImageSize" alt="">
-            <template v-else>{{ initial(characterEditForm.name) }}</template>
+      <div v-show="characterGreetingEditing" class="message-gutter">
+        <span class="avatar" :class="{ 'avatar-image': selectedCharacter.hasAvatar }" aria-hidden="true">
+          <img v-if="selectedCharacter.hasAvatar" :src="selectedCharacter.avatarUrl" :style="avatarImageStyle(selectedCharacter)" @load="rememberImageSize" alt="">
+          <template v-else>{{ initial(characterEditForm.name) }}</template>
+        </span>
+        <span class="message-number">#{{ messageNumber(0) }}</span>
+      </div>
+      <div v-show="characterGreetingEditing" class="message-main">
+        <header class="message-header">
+          <span class="message-name">{{ characterEditForm.name || 'Character' }}</span>
+          <span class="message-time">{{ greetingPreviewDate() }}</span>
+          <button type="button" class="field-count greeting-count" :class="{ 'field-count-refine': characterFieldCountCanRefine('greeting') }" :disabled="!characterFieldCountCanRefine('greeting')" :title="characterFieldCountCanRefine('greeting') ? 'Click for an exact count' : null" @click.prevent.stop="refineCharacterFieldCount('greeting')">{{ characterFieldCount('greeting') }}</button>
+        </header>
+        <textarea ref="greetingEditInput" v-autosize v-model="selectedGreetingText" rows="2" class="greeting-edit-input" aria-label="Greeting" @blur="stopGreetingEdit"></textarea>
+      </div>
+      <template v-for="(segment, segmentIndex) in greetingPreviewSegments" :key="segmentIndex">
+        <div v-show="!characterGreetingEditing" class="message-gutter" :class="{ 'message-segment-gap': segmentIndex > 0 }">
+          <span class="avatar" :class="{ 'avatar-image': segment.hasAvatar, 'avatar-user': segment.user }" aria-hidden="true">
+            <img v-if="segment.hasAvatar" :src="segment.avatarUrl" :style="avatarImageStyle(segment.entity, segment.avatarUrl)" @load="rememberImageSize" alt="">
+            <template v-else>{{ segment.initial }}</template>
           </span>
-          <span class="message-number">#{{ messageNumber(0) }}</span>
+          <span v-if="segmentIndex === 0" class="message-number">#{{ messageNumber(0) }}</span>
         </div>
-        <div class="message-main">
+        <div v-show="!characterGreetingEditing" class="message-main" :class="{ 'message-segment-gap': segmentIndex > 0 }">
           <header class="message-header">
-            <span class="message-name">{{ characterEditForm.name || 'Character' }}</span>
-            <span class="message-time">{{ greetingPreviewDate() }}</span>
-            <button type="button" class="field-count greeting-count" :class="{ 'field-count-refine': characterFieldCountCanRefine('greeting') }" :disabled="!characterFieldCountCanRefine('greeting')" :title="characterFieldCountCanRefine('greeting') ? 'Click for an exact count' : null" @click.prevent.stop="refineCharacterFieldCount('greeting')">{{ characterFieldCount('greeting') }}</button>
+            <span class="message-name">{{ segment.name }}</span>
+            <template v-if="segmentIndex === 0">
+              <span class="message-time">{{ greetingPreviewDate() }}</span>
+              <button type="button" class="field-count greeting-count" :class="{ 'field-count-refine': characterFieldCountCanRefine('greeting') }" :disabled="!characterFieldCountCanRefine('greeting')" :title="characterFieldCountCanRefine('greeting') ? 'Click for an exact count' : null" @click.prevent.stop="refineCharacterFieldCount('greeting')">{{ characterFieldCount('greeting') }}</button>
+            </template>
           </header>
-          <textarea ref="greetingEditInput" v-autosize v-model="selectedGreetingText" rows="2" class="greeting-edit-input" aria-label="Greeting" @blur="stopGreetingEdit"></textarea>
-          <greeting-media v-if="!selectedCharacter.deleted" :images="selectedTrailingGreetingImages" :greeting-index="characterGreetingIndex"></greeting-media>
+          <template v-for="(part, partIndex) in segment.parts" :key="partIndex">
+            <component
+              v-if="part.type === 'tool' && greetingPreviewToolBody(part)"
+              :is="greetingPreviewToolBody(part)"
+              :part="part"
+              :part-index="partIndex"
+              :preview="true"
+              :message="null"
+              :index="0"
+              :message-number="0"
+              class="greeting-preview-tool"
+            ></component>
+            <div v-else-if="part.type === 'text'" class="markdown-content message-body greeting-edit-surface" v-markdown-html="part.html" @mousedown.prevent @click="startGreetingEdit($event, segment)"></div>
+          </template>
         </div>
       </template>
-      <template v-else>
-        <template v-for="(segment, segmentIndex) in greetingPreviewSegments" :key="segmentIndex">
-          <div class="message-gutter" :class="{ 'message-segment-gap': segmentIndex > 0 }">
-            <span class="avatar" :class="{ 'avatar-image': segment.hasAvatar, 'avatar-user': segment.user }" aria-hidden="true">
-              <img v-if="segment.hasAvatar" :src="segment.avatarUrl" :style="avatarImageStyle(segment.entity, segment.avatarUrl)" @load="rememberImageSize" alt="">
-              <template v-else>{{ segment.initial }}</template>
-            </span>
-            <span v-if="segmentIndex === 0" class="message-number">#{{ messageNumber(0) }}</span>
-          </div>
-          <div class="message-main" :class="{ 'message-segment-gap': segmentIndex > 0 }">
-            <header class="message-header">
-              <span class="message-name">{{ segment.name }}</span>
-              <template v-if="segmentIndex === 0">
-                <span class="message-time">{{ greetingPreviewDate() }}</span>
-                <button type="button" class="field-count greeting-count" :class="{ 'field-count-refine': characterFieldCountCanRefine('greeting') }" :disabled="!characterFieldCountCanRefine('greeting')" :title="characterFieldCountCanRefine('greeting') ? 'Click for an exact count' : null" @click.prevent.stop="refineCharacterFieldCount('greeting')">{{ characterFieldCount('greeting') }}</button>
-              </template>
-            </header>
-            <template v-for="(part, partIndex) in segment.parts" :key="partIndex">
-              <component
-                v-if="part.type === 'tool' && greetingPreviewToolBody(part)"
-                :is="greetingPreviewToolBody(part)"
-                :part="part"
-                :part-index="partIndex"
-                :preview="true"
-                :message="null"
-                :index="0"
-                :message-number="0"
-                class="greeting-preview-tool"
-              ></component>
-              <div v-else-if="part.type === 'text'" class="markdown-content message-body greeting-edit-surface" v-html="part.html" @mousedown.prevent @click="startGreetingEdit($event, segment)"></div>
-            </template>
-            <greeting-media v-if="segmentIndex === greetingPreviewSegments.length - 1 && !selectedCharacter.deleted" :images="selectedTrailingGreetingImages" :greeting-index="characterGreetingIndex"></greeting-media>
-          </div>
-        </template>
-      </template>
+      <div v-if="!selectedCharacter.deleted" class="message-media-host">
+        <greeting-media :images="selectedTrailingGreetingImages" :greeting-index="characterGreetingIndex"></greeting-media>
+      </div>
     </article>
   </div>
   <input ref="greetingImageInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" multiple @change="onGreetingImageInput">

@@ -513,12 +513,21 @@
   pointer-events: none;
 }
 
+.message-media-host {
+  grid-column: 2;
+  min-width: 0;
+}
+
 .greeting-media {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 0.5rem;
   margin-top: 0.65rem;
+}
+
+.message-media-host .greeting-media {
+  margin-top: 0.3rem;
 }
 
 .greeting-media .message-images {
