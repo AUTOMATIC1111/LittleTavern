@@ -59,6 +59,11 @@ What carries over:
 - SillyTavern JSONL chats through import and export. Import keeps swipes, `extra`, `chat_metadata`, and unknown
   legacy fields; export writes SillyTavern JSONL and flags lossy swipes.
 - PNG and JSON character cards, including V2 cards, embedded character books, and SillyTavern depth prompts.
+- Light `.charx` imports: standard card fields, main icon avatar, cleaned lorebook entries, and bundled PNG, JPEG, and
+  WebP card assets available through canonical `embeded://` markdown image links. Static Risu image tags are converted
+  to that markdown form. Card import settings control upload and image size limits, unused media policy, avatar import
+  and resizing, Risu tag rewriting, disabled lorebook entries, duplicate names, post-import selection, and media skip
+  summaries.
 - JSON lorebooks.
 - prompt presets, imported into context builders.
 - text completion instruct templates.
@@ -73,5 +78,7 @@ What does not carry over:
   provenance.
 - Context builders are not the same format as SillyTavern's prompt manager or advanced formatting templates.
   Builder import/export converts SillyTavern presets, but prompt manager fields and preset layout are not shared.
-- Little Tavern parses PNG and JSON character cards. Other card formats supported by SillyTavern, such as CHARX and
-  YAML, are not imported.
+- Little Tavern parses PNG, JSON, and `.charx` character cards. CHARX import skips Risu runtime features: the
+  `module.risum` payload, RPack decoding, CBS macros, regex scripts, Lua triggers, `backgroundHTML`, variables,
+  interactive buttons, lorebook folders, `@@dont_activate` data entries, and unsupported bundled asset formats.
+  Other card formats such as YAML are not imported.

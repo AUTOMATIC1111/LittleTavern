@@ -90,12 +90,14 @@ export const api = {
   saveCharacterSettings: (characterId, settings) => jsonRequest(characterPath(characterId, '/settings'), 'PUT', { settings }),
   character: characterId => request(characterPath(characterId)),
   characterExport: characterId => request(characterPath(characterId, '/export')),
+  characterAssets: characterId => request(characterPath(characterId, '/assets')),
   createCharacter: character => jsonRequest('/api/characters', 'POST', character),
-  importCharacter: file => request('/api/characters/import', {
+  importCharacter: (file, options = {}) => request('/api/characters/import', {
     method: 'POST',
     headers: {
       'Content-Type': file.type || 'application/octet-stream',
-      'X-Card-Filename': encodedHeader(file.name)
+      'X-Card-Filename': encodedHeader(file.name),
+      ...(options.duplicatePolicy ? { 'X-Card-Duplicate-Policy': options.duplicatePolicy } : {})
     },
     body: file
   }),

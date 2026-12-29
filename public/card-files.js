@@ -64,8 +64,13 @@ export function isJsonFile(file) {
   return file?.type === 'application/json' || file?.type === 'text/json' || /\.json$/i.test(String(file?.name ?? ''));
 }
 
+export function isCharxFile(file) {
+  return /\.charx$/i.test(String(file?.name ?? ''));
+}
+
 export async function looksLikeCharacterCard(file) {
   if (!file) return false;
+  if (isCharxFile(file)) return true;
 
   if (isPngFile(file)) {
     const bytes = new Uint8Array(await file.arrayBuffer());

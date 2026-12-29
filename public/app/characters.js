@@ -962,6 +962,21 @@ export const charactersMethods = {
     if (this.selectedCharacter && character && this.selectedCharacter.id !== character.id && !this.confirmDiscardCharacterEdit()) return;
     return runExclusiveChatAction(this, { scope: 'navigation', allowLoading: true }, () => performSelectCharacter(this, character, openFirst, options));
   },
+  async loadCharacterAssets(characterId) {
+    if (!characterId) return new Map();
+    try {
+      const data = await httpApi.characterAssets(characterId);
+      const assets = Array.isArray(data?.assets) ? data.assets : [];
+      const map = new Map();
+      for (const asset of assets) {
+        if (!asset || typeof asset.uri !== 'string' || !asset.uri || typeof asset.path !== 'string' || !asset.path) continue;
+        map.set(asset.uri, asset);
+      }
+      return map;
+    } catch {
+      return new Map();
+    }
+  },
   async ensureCharacterCard() {
     if (this.characterCard && this.characterCard.id === this.selectedCharacter.id) {
       return this.characterCard;
@@ -974,11 +989,40 @@ export const charactersMethods = {
     if (this.extensionBusy || this.cardImporting) return;
     this.$refs.cardImportInput?.click();
   },
+  showCharacterImportSummary(summary) {
+    const media = summary?.media;
+    if (!media) return;
+    const parts = [];
+    if (media.unused > 0) parts.push(`${media.unused} unused`);
+    if (media.unsupported > 0) parts.push(`${media.unsupported} unsupported`);
+    if (media.overLimit > 0) parts.push(`${media.overLimit} over limit`);
+    if (media.failed > 0) parts.push(`${media.failed} unreadable`);
+    if (parts.length === 0) return;
+    this.showToast({
+      type: 'info',
+      title: 'Card media skipped',
+      message: `Imported ${media.imported} of ${media.total} images. Skipped ${parts.join(', ')}.`
+    });
+  },
   async importCharacterFile(file, options = {}) {
-    const data = await httpApi.importCharacter(file);
+    let data;
+    try {
+      data = await httpApi.importCharacter(file, { duplicatePolicy: options.duplicatePolicy });
+    } catch (error) {
+      const askDuplicate = this.uiSettings?.cardImportDuplicateNames === 'ask';
+      if (error.status === 409 && !options.duplicatePolicy && askDuplicate) {
+        if (!window.confirm(`${error.serverMessage || 'A character with this name already exists.'} Import it as a copy?`)) return null;
+        data = await httpApi.importCharacter(file, { duplicatePolicy: 'rename' });
+      } else {
+        throw error;
+      }
+    }
+    if (this.uiSettings?.cardImportShowSummary !== false) this.showCharacterImportSummary(data.character?.importSummary);
     await this.loadCharacters();
     const created = await this.characterById(data.character.id);
-    if (options.select !== false && created) await this.selectCharacter(created, true);
+    if (options.select !== false && created && this.uiSettings?.cardImportOpenAfterImport !== false) {
+      await this.selectCharacter(created, true);
+    }
     return created ?? data.character;
   },
   async importCard(event) {
@@ -1209,7 +1253,12 @@ export const charactersComputed = {
     const resolveAssetImage = this.markdownAssetImageResolver(
       this.selectedGreetingImages,
       image => this.greetingImageSrc(image),
-      { disabled: !this.greetingCanEditImages(), openControl: false }
+      {
+        disabled: !this.greetingCanEditImages(),
+        openControl: false,
+        fallbackAssets: this.characterAssets,
+        fallbackSource: image => this.greetingImageSrc(image)
+      }
     );
     const tools = new Map();
     for (const tool of this.inlineTools) {

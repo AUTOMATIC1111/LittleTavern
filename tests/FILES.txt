@@ -19,6 +19,8 @@ backends.test.js: backend discovery, tool support and prefill capability on chat
 library.test.js: character, chat, card import, Seraphina starter card archive, author note, export, avatar, and canonical last message timestamp tests
 avatar-resize.test.js: avatar resize limits, orientation, format, metadata, resized dimensions, and fallback tests
 card-import.test.js: PNG and JSON card parsing and depth prompt tests
+charx-import.test.js: prefixed charx archive import, card field and lorebook cleanup, bundled card asset extraction and reference protection, encoded asset URI entry matching, unsupported avatar skipping, card import media policy and limits, import summary counts, avatars, Risu tag rewriting, disabled lorebook entries, duplicate name policy, archive size limits, static risu image tag rewrite, card asset markdown fallback, and charx API import and asset serving tests
+zip.test.js: plain and prefixed ZIP64 archives with extensible end records, and post-directory records not mistaken for a prefixed archive offset
 parser.test.js: markdown escaping and rendering tests
 performance.test.js: realistic prefix-reuse performance budgets for a 100-token logprobs token-reroll stream and ten message edits with recent token-heavy logprob messages, measured through the full app and extension paths
 virtual-window.test.js: message height estimates, offset building, window lookup, overscan, the minimum mounted message floor, the mounted height cap and nearest-message trimming, clamping, and spacer balance tests
@@ -73,7 +75,7 @@ app-tools.test.js: tool group four-state selection, group and per-tool control t
 app-extensions.test.js: extension draft comparison, missing draft entries, and revert-to-loaded extension state tests
 deleted-characters.test.js: character trash listing, restore id allocation, chats-only records, and purge tests
 image-metadata.test.js: remote image url collection, metadata storage, lookup, and persistence tests
-ui-settings.test.js: UI settings defaults, merge, font override normalization and validation, action button layout, button overflow limits, archived chat retention bounds, portrait tab scope, prefill progress validation, continuation fallback mode validation, keyboard shortcut bindings and validation, and clamping tests
+ui-settings.test.js: UI settings defaults, merge, font override normalization and validation, action button layout, button overflow limits, archived chat retention bounds, portrait tab scope, prefill progress validation, continuation fallback mode validation, keyboard shortcut bindings and validation, card import setting defaults, and clamping tests
 settings-lock.test.js: serialized settings update tests
 settings-controller.test.js: path commits that leave other staged paths alone, whole-draft apply, revert, debounced and serialized saves, authoritative saved values, and disposal tests
 settings-definition.test.js: settings definition load, defaults, dirty tracking, revert, save, and onApply tests

@@ -31,10 +31,11 @@ export const filesMethods = {
 
     const importCharacterCard = async file => {
       const character = await this.importCharacterFile(file);
+      if (!character) return null;
       return {
         type: 'info',
         title: 'Character imported',
-        message: character?.name || file.name
+        message: character.name || file.name
       };
     };
 
