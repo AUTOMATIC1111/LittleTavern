@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { charactersComputed, charactersMethods } from '../public/app/characters.js';
+import { charactersComputed, charactersMethods, charactersWatch } from '../public/app/characters.js';
 import { declareCharacterExportFormats } from '../public/extension-core/exports.js';
+import { readCharacterExportFormat } from '../public/session-prefs.js';
 import { uiSettingsPayload } from '../public/app/settings.js';
 import { DEFAULT_UI_SETTINGS } from '../public/ui-settings-schema.js';
 
@@ -115,6 +116,76 @@ test('character export formats publish enabled declarations in declared order', 
     { extensionId: 'charx', id: 'charx', label: 'CHARX', title: 'Export as .charx', order: 10 },
     { extensionId: 'other', id: 'alt', label: 'ALT', title: 'Export as alt', order: 20 }
   ]);
+  const exportFormats = charactersComputed.characterExportFormats.call({});
+  const options = charactersComputed.characterExportOptions.call({ characterExportFormats: exportFormats });
+  assert.deepEqual(options, [
+    { value: 'png', label: 'PNG', title: 'Export as PNG' },
+    { value: 'json', label: 'JSON', title: 'Export as JSON' },
+    { value: 'charx', label: 'CHARX', title: 'Export as .charx' },
+    { value: 'alt', label: 'ALT', title: 'Export as alt' }
+  ]);
+  assert.equal(
+    charactersComputed.characterExportSelectedFormat.call({ characterExportOptions: options, characterExportFormat: 'charx' }),
+    'charx'
+  );
+  assert.equal(
+    charactersComputed.characterExportSelectedFormat.call({ characterExportOptions: options, characterExportFormat: 'disabled' }),
+    'png'
+  );
+  const app = { characterExportOptions: options, characterExportFormat: 'png' };
+  charactersMethods.selectCharacterExportFormat.call(app, 'json');
+  assert.equal(app.characterExportFormat, 'json');
+  charactersMethods.selectCharacterExportFormat.call(app, 'missing');
+  assert.equal(app.characterExportFormat, 'json');
+});
+
+test('character export format preference restores, saves, and falls back to PNG', () => {
+  const previousDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const values = new Map();
+  const storage = {
+    getItem: key => (values.has(key) ? values.get(key) : null),
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: key => values.delete(key)
+  };
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: storage });
+  try {
+    const options = [
+      { value: 'png', label: 'PNG', title: 'Export as PNG' },
+      { value: 'json', label: 'JSON', title: 'Export as JSON' },
+      { value: 'charx', label: 'CHARX', title: 'Export as .charx' }
+    ];
+    const user = { id: 'u1' };
+    const app = {
+      user,
+      characterExportFormat: 'png',
+      characterExportOptions: options,
+      saveCharacterExportFormat() {
+        charactersMethods.saveCharacterExportFormat.call(this);
+      }
+    };
+    charactersMethods.restoreCharacterExportFormat.call(app);
+    assert.equal(app.characterExportFormat, 'png');
+
+    charactersMethods.selectCharacterExportFormat.call(app, 'charx');
+    charactersWatch.characterExportFormat.call(app);
+    assert.equal(readCharacterExportFormat(storage, user), 'charx');
+
+    const restored = { user, characterExportFormat: 'png', characterExportOptions: options };
+    charactersMethods.restoreCharacterExportFormat.call(restored);
+    assert.equal(restored.characterExportFormat, 'charx');
+
+    const disabledOptions = options.filter(option => option.value !== 'charx');
+    assert.equal(
+      charactersComputed.characterExportSelectedFormat.call({
+        characterExportOptions: disabledOptions,
+        characterExportFormat: restored.characterExportFormat
+      }),
+      'png'
+    );
+  } finally {
+    if (previousDescriptor) Object.defineProperty(globalThis, 'localStorage', previousDescriptor);
+    else delete globalThis.localStorage;
+  }
 });
 
 test('UI settings payload includes card import settings', () => {

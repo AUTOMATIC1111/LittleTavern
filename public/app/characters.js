@@ -13,7 +13,7 @@ import { characterImportFormats } from '../extension-core/imports.js';
 import { anchorItems, characterEditTabs } from '../extension-core/registry.js';
 import { CHARACTER_EDIT_FIELDS, characterFieldChanged as formFieldChanged, characterFormFromCard, characterGreetingFields, characterGreetingsChanged, cloneCharacterGreetings, emptyCharacterForm, greetingChanged as greetingFieldChanged } from '../forms.js';
 import { collectCharacterChanges, revertCharacterChange } from '../character-changes.js';
-import { clearCharacterChatDrafts, clearLastChat } from '../session-prefs.js';
+import { clearCharacterChatDrafts, clearLastChat, readCharacterExportFormat, writeCharacterExportFormat } from '../session-prefs.js';
 import { byDeclaredOrder, moveItem } from '../primitives.js';
 import { caretLineTop, renderedClickTarget } from '../greeting-caret.js';
 import { normalizeAvatarCrop, sameAvatarCrop } from '../avatar-crop.js';
@@ -804,6 +804,17 @@ export const charactersMethods = {
       return null;
     }
   },
+  restoreCharacterExportFormat() {
+    const saved = readCharacterExportFormat(localStorage, this.user);
+    if (saved) this.characterExportFormat = saved;
+  },
+  saveCharacterExportFormat() {
+    writeCharacterExportFormat(localStorage, this.user, this.characterExportFormat);
+  },
+  selectCharacterExportFormat(format) {
+    if (!this.characterExportOptions.some(option => option.value === format)) return;
+    this.characterExportFormat = format;
+  },
   async exportCharacter(format) {
     const character = this.selectedCharacter;
     if (!character || this.characterExporting) return;
@@ -1188,6 +1199,23 @@ export const charactersComputed = {
   characterExportFormats() {
     return declaredCharacterExportFormats.slice().sort(byDeclaredOrder);
   },
+  characterExportOptions() {
+    return [
+      { value: 'png', label: 'PNG', title: 'Export as PNG' },
+      { value: 'json', label: 'JSON', title: 'Export as JSON' },
+      ...this.characterExportFormats.map(format => ({
+        value: format.id,
+        label: format.label,
+        title: format.title
+      }))
+    ];
+  },
+  characterExportSelectedFormat() {
+    const options = this.characterExportOptions;
+    return options.some(option => option.value === this.characterExportFormat)
+      ? this.characterExportFormat
+      : options[0].value;
+  },
   characterImportAccept() {
     const values = ['image/png', 'application/json', '.png', '.json'];
     for (const format of characterImportFormats) {
@@ -1519,6 +1547,9 @@ export const charactersWatch = {
     }
     this.saveCharacterListPrefs();
     this.scheduleCharacterLoad();
+  },
+  characterExportFormat() {
+    this.saveCharacterExportFormat();
   },
   characterEditForm: {
     deep: true,

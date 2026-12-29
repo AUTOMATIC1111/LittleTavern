@@ -253,6 +253,7 @@ export const appOptions = {
       characterEditSaving: false,
       characterEditLoading: false,
       characterExporting: false,
+      characterExportFormat: 'png',
       characterEditTab: 'main',
       characterGreetingIndex: 0,
       characterGreetingEditing: false,
@@ -1270,6 +1271,7 @@ export const appOptions = {
           warmChatFonts().catch(() => {});
           this.restorePanelState();
           this.restoreCharacterListPrefs();
+          this.restoreCharacterExportFormat();
           const charactersLoaded = this.loadCharacters();
           charactersLoaded.catch(() => {});
           const autoLoadLastChat = this.uiSettings.autoLoadLastChat === true;

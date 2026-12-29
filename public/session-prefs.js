@@ -6,6 +6,10 @@ export function characterListStorageKey(user) {
   return user ? `little-tavern:characters:${user.id}` : '';
 }
 
+export function characterExportStorageKey(user) {
+  return user ? `little-tavern:character-export:${user.id}` : '';
+}
+
 export function lastChatStorageKey(user) {
   return user ? `little-tavern:last-chat:${user.id}` : '';
 }
@@ -46,6 +50,15 @@ export function readCharacterListPrefs(storage, user) {
 
 export function writeCharacterListPrefs(storage, user, sort) {
   writeValue(storage, characterListStorageKey(user), { sort });
+}
+
+export function readCharacterExportFormat(storage, user) {
+  const saved = readObject(storage, characterExportStorageKey(user));
+  return typeof saved?.format === 'string' ? saved.format : '';
+}
+
+export function writeCharacterExportFormat(storage, user, format) {
+  writeValue(storage, characterExportStorageKey(user), { format: typeof format === 'string' ? format : '' });
 }
 
 export function readLastChat(storage, user) {
