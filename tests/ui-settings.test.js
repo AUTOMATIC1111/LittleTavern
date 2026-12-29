@@ -67,18 +67,11 @@ test('returns defaults when nothing is stored', async () => {
   assert.equal(result.settings.continueWithoutPrefill, 'message');
   assert.equal(result.settings.archivedChatRetentionDays, 7);
   assert.equal(result.settings.minMountedMessages, 120);
-  assert.equal(result.settings.charxUnusedMedia, 'keep');
-  assert.equal(result.settings.charxMaxAssets, 5000);
-  assert.equal(result.settings.charxMaxTotalMb, 512);
   assert.equal(result.settings.cardImportMaxCardMb, 32);
-  assert.equal(result.settings.cardImportMaxCharxMb, 256);
-  assert.equal(result.settings.cardImportMaxImageMb, 32);
-  assert.equal(result.settings.cardImportCharxAvatar, true);
   assert.equal(result.settings.cardImportResizeAvatar, true);
-  assert.equal(result.settings.cardImportRewriteRisuTags, true);
   assert.equal(result.settings.cardImportKeepDisabledLorebook, true);
   assert.equal(result.settings.cardImportOpenAfterImport, true);
-  assert.equal(result.settings.cardImportShowSummary, true);
+  assert.equal(result.settings.cardImportShowSummary, 'warnings');
   assert.equal(result.settings.cardImportDuplicateNames, 'rename');
 });
 
@@ -297,6 +290,22 @@ test('clamps stored values while reading', async () => {
   assert.deepEqual(loaded.settings.shortcuts, uiSettings.normalizeUiSettings(null, commands).shortcuts);
 });
 
+test('validates and migrates the import summary setting', async () => {
+  assert.equal(catalog.isValidCoreSettingValue('cardImportShowSummary', 'always'), true);
+  assert.equal(catalog.isValidCoreSettingValue('cardImportShowSummary', 'warnings'), true);
+  assert.equal(catalog.isValidCoreSettingValue('cardImportShowSummary', 'never'), true);
+  assert.equal(catalog.isValidCoreSettingValue('cardImportShowSummary', true), false);
+
+  const saved = await uiSettings.saveUiSettings(user, { cardImportShowSummary: 'always' });
+  assert.equal(saved.cardImportShowSummary, 'always');
+  assert.equal((await uiSettings.loadUiSettings(user)).settings.cardImportShowSummary, 'always');
+
+  await settings.saveSettings(user, { ui: { cardImportShowSummary: false } });
+  assert.equal((await uiSettings.loadUiSettings(user)).settings.cardImportShowSummary, 'never');
+  await settings.saveSettings(user, { ui: { cardImportShowSummary: true } });
+  assert.equal((await uiSettings.loadUiSettings(user)).settings.cardImportShowSummary, 'warnings');
+});
+
 test('normalizes stored action button layout', async () => {
   await settings.saveSettings(user, {
     ui: {
@@ -424,6 +433,8 @@ test('rejects invalid values', async () => {
   await assert.rejects(uiSettings.saveUiSettings(user, { portraitTabs: true }));
   await assert.rejects(uiSettings.saveUiSettings(user, { tokenCounting: 'off' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { tokenCounting: true }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { cardImportShowSummary: true }));
+  await assert.rejects(uiSettings.saveUiSettings(user, { cardImportShowSummary: 'sometimes' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { fontSubsets: 'latin' }));
   await assert.rejects(uiSettings.saveUiSettings(user, { fontSubsets: ['latin', 'nope'] }));
   await assert.rejects(uiSettings.saveUiSettings(user, { fontSubsets: ['latin', 'latin'] }));

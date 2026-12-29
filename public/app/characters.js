@@ -8,6 +8,7 @@ import { visibleInlineToolText } from '../inline-tools.js';
 import { scanInlineTags } from '../inline-parser.js';
 import { previewInlineExecution } from '../inline-materialize.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
+import { characterImportFormats } from '../extension-core/imports.js';
 import { anchorItems, characterEditTabs } from '../extension-core/registry.js';
 import { CHARACTER_EDIT_FIELDS, characterFieldChanged as formFieldChanged, characterFormFromCard, characterGreetingFields, characterGreetingsChanged, cloneCharacterGreetings, emptyCharacterForm, greetingChanged as greetingFieldChanged } from '../forms.js';
 import { collectCharacterChanges, revertCharacterChange } from '../character-changes.js';
@@ -21,6 +22,7 @@ import { messageIsAssistant } from '../message-view.js';
 import { referencedAssetUris } from '../asset-uri.js';
 import { runExclusiveChatAction } from './session-lock.js';
 import { performSelectCharacter } from './navigation.js';
+import { coreDefault, isValidCoreSettingValue } from '../settings.js';
 
 const REFERENCE_PICK_STATE = {
   characterPanelOpen: true,
@@ -41,6 +43,94 @@ function estimatedTokenCount(text, model = '') {
   const trimmed = String(text ?? '').trim();
   if (!trimmed) return 0;
   return approximateTokenCount(trimmed, 'en', undefined, model).count;
+}
+
+function summaryCount(value) {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? Math.round(number) : 0;
+}
+
+function summaryNumber(value) {
+  return String(summaryCount(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+function summaryBytes(value) {
+  const bytes = Number(value);
+  if (!Number.isFinite(bytes) || bytes < 0) return '';
+  if (bytes < 1024) return `${Math.round(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1).replace(/\.0$/, '')} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1).replace(/\.0$/, '')} MB`;
+}
+
+function summaryMediaSkippedParts(media) {
+  const parts = [];
+  if (summaryCount(media?.unused) > 0) parts.push(`${summaryNumber(media.unused)} unused`);
+  if (summaryCount(media?.unsupported) > 0) parts.push(`${summaryNumber(media.unsupported)} unsupported`);
+  if (summaryCount(media?.overLimit) > 0) parts.push(`${summaryNumber(media.overLimit)} over limit`);
+  if (summaryCount(media?.failed) > 0) parts.push(`${summaryNumber(media.failed)} unreadable`);
+  return parts;
+}
+
+function summaryExtraWarnings(summary) {
+  if (!Array.isArray(summary?.warnings)) return [];
+  return summary.warnings
+    .map(warning => (typeof warning === 'string' ? warning.trim() : ''))
+    .filter(Boolean);
+}
+
+function importSummaryMessage(summary) {
+  const lines = [];
+  const file = [summary.format, summaryBytes(summary.bytes)].filter(Boolean).join(', ');
+  if (file) lines.push(file);
+
+  const details = [];
+  if (Number.isFinite(Number(summary.greetings))) {
+    const greetings = summaryCount(summary.greetings);
+    details.push(`${summaryNumber(greetings)} greeting${greetings === 1 ? '' : 's'}`);
+  }
+  if (summary.lorebook && typeof summary.lorebook === 'object') {
+    const entries = summaryCount(summary.lorebook.entries);
+    const disabled = summaryCount(summary.lorebook.disabled);
+    details.push(`${summaryNumber(entries)} lorebook entr${entries === 1 ? 'y' : 'ies'}${disabled > 0 ? ` (${summaryNumber(disabled)} disabled)` : ''}`);
+  }
+  if (Number.isFinite(Number(summary.tokens))) {
+    details.push(`~${summaryNumber(summary.tokens)} tokens`);
+  }
+  if (details.length) lines.push(details.join(', '));
+
+  const avatar = summary.avatar;
+  if (avatar && typeof avatar === 'object') {
+    const width = summaryCount(avatar.width);
+    const height = summaryCount(avatar.height);
+    const originalWidth = summaryCount(avatar.originalWidth);
+    const originalHeight = summaryCount(avatar.originalHeight);
+    if (avatar.imported !== true) {
+      lines.push('Avatar: none');
+    } else if (avatar.resized === true && width && height && originalWidth && originalHeight) {
+      lines.push(`Avatar: ${originalWidth}x${originalHeight} resized to ${width}x${height}`);
+    } else if (width && height) {
+      lines.push(`Avatar: ${width}x${height}, original kept`);
+    } else {
+      lines.push('Avatar: imported');
+    }
+  }
+
+  const extraWarnings = summaryExtraWarnings(summary);
+  if (extraWarnings.length) lines.push(...extraWarnings);
+
+  const media = summary.media;
+  if (media && typeof media === 'object') {
+    const skipped = summaryMediaSkippedParts(media);
+    const total = summaryCount(media.total);
+    const imported = summaryCount(media.imported);
+    if (total === 0 && imported === 0 && skipped.length === 0) {
+      lines.push('Images: none');
+    } else {
+      const skippedText = skipped.length ? ` (${skipped.join(', ')} skipped)` : '';
+      lines.push(`Images: ${summaryNumber(imported)} of ${summaryNumber(total)} imported${skippedText}`);
+    }
+  }
+  return lines.join('\n');
 }
 
 function preloadImage(url) {
@@ -989,20 +1079,25 @@ export const charactersMethods = {
     if (this.extensionBusy || this.cardImporting) return;
     this.$refs.cardImportInput?.click();
   },
-  showCharacterImportSummary(summary) {
-    const media = summary?.media;
-    if (!media) return;
-    const parts = [];
-    if (media.unused > 0) parts.push(`${media.unused} unused`);
-    if (media.unsupported > 0) parts.push(`${media.unsupported} unsupported`);
-    if (media.overLimit > 0) parts.push(`${media.overLimit} over limit`);
-    if (media.failed > 0) parts.push(`${media.failed} unreadable`);
-    if (parts.length === 0) return;
+  characterImportSummaryMode() {
+    const value = this.uiSettings?.cardImportShowSummary;
+    return isValidCoreSettingValue('cardImportShowSummary', value) ? value : coreDefault('cardImportShowSummary');
+  },
+  showCharacterImportSummary(summary, mode = 'warnings') {
+    if (mode === 'never' || !summary || typeof summary !== 'object') return false;
+    const warnings = [
+      ...summaryMediaSkippedParts(summary.media),
+      ...summaryExtraWarnings(summary)
+    ];
+    if (mode === 'warnings' && warnings.length === 0) return false;
+    const message = importSummaryMessage(summary);
+    if (!message) return false;
     this.showToast({
       type: 'info',
-      title: 'Card media skipped',
-      message: `Imported ${media.imported} of ${media.total} images. Skipped ${parts.join(', ')}.`
+      title: warnings.length > 0 ? 'Card imported with warnings' : 'Card imported',
+      message
     });
+    return true;
   },
   async importCharacterFile(file, options = {}) {
     let data;
@@ -1017,11 +1112,17 @@ export const charactersMethods = {
         throw error;
       }
     }
-    if (this.uiSettings?.cardImportShowSummary !== false) this.showCharacterImportSummary(data.character?.importSummary);
+    const summaryMode = this.characterImportSummaryMode();
+    if (options.summary !== false && summaryMode !== 'never') {
+      this.showCharacterImportSummary(data.character?.importSummary, summaryMode);
+    }
     await this.loadCharacters();
     const created = await this.characterById(data.character.id);
     if (options.select !== false && created && this.uiSettings?.cardImportOpenAfterImport !== false) {
       await this.selectCharacter(created, true);
+    }
+    if (created && data.character?.importSummary) {
+      return { ...created, importSummary: data.character.importSummary };
     }
     return created ?? data.character;
   },
@@ -1077,6 +1178,14 @@ export const charactersMethods = {
 };
 
 export const charactersComputed = {
+  characterImportAccept() {
+    const values = ['image/png', 'application/json', '.png', '.json'];
+    for (const format of characterImportFormats) {
+      for (const extension of format.extensions) values.push(extension);
+      for (const mime of format.mimeTypes) values.push(mime);
+    }
+    return [...new Set(values)].join(',');
+  },
   characterCountLabel() {
     const suffix = this.characterSource === 'deleted' ? ' deleted' : '';
     const total = this.characterTotal === this.characterAllTotal

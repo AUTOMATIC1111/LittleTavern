@@ -1,7 +1,7 @@
 import { textMessageFixture } from './support/message-fixtures.js';
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { importHandlers, registerImportHandler, resolveImportHandler } from '../public/extension-core/imports.js';
+import { characterImportFormats, declareCharacterImportFormats, importHandlers, registerImportHandler, resolveImportHandler } from '../public/extension-core/imports.js';
 import { findDropZone, registerDropZone } from '../public/extension-core/registry.js';
 import { installFileDrop } from '../public/file-drop.js';
 import { looksLikeCharacterCard, looksLikeContextTemplate, looksLikeSillyTavernPreset } from '../public/card-files.js';
@@ -208,6 +208,28 @@ test('drop zones validate their shape and ids are unique', () => {
 
   registerDropZone({ id: 'x', label: 'X', matches() {}, handle() {} });
   assert.throws(() => registerDropZone({ id: 'x', label: 'X', matches() {}, handle() {} }), /Duplicate/);
+});
+
+test('character card detection accepts declared extension import formats', async () => {
+  declareCharacterImportFormats([
+    {
+      id: 'charx',
+      enabled: true,
+      characterImports: [{ id: 'charx', extensions: ['.charx'], mimeTypes: ['application/zip'] }]
+    }
+  ]);
+  assert.equal(characterImportFormats.length, 1);
+  assert.equal(await looksLikeCharacterCard(fileLike('whatever', 'card.CHARX')), true);
+  assert.equal(await looksLikeCharacterCard(fileLike('whatever', 'archive.zip', 'application/zip')), false);
+  assert.equal(await looksLikeCharacterCard(fileLike('whatever', 'renamed', 'application/zip')), true);
+  declareCharacterImportFormats([
+    {
+      id: 'charx',
+      enabled: false,
+      characterImports: [{ id: 'charx', extensions: ['.charx'], mimeTypes: ['application/zip'] }]
+    }
+  ]);
+  assert.equal(await looksLikeCharacterCard(fileLike('whatever', 'card.charx')), false);
 });
 
 test('character card detection reads PNG metadata and JSON card shapes', async () => {  const card = await looksLikeCharacterCard(fileLike(

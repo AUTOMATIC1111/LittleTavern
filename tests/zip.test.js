@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readZipEntries, readZipEntry } from '../lib/zip.js';
+import { openZipArchive, readZipEntries, readZipEntry } from '../lib/zip.js';
 import { makeZip } from './support/zip.js';
 
 const CRC_TABLE = new Uint32Array(256);
@@ -80,4 +80,21 @@ test('does not treat post-directory records as a prefixed archive offset', async
   const entries = await readZipEntries(withRecord);
   assert.equal(entries.length, 1);
   assert.equal((await readZipEntry(withRecord, entries[0])).toString('utf8'), '{"ok":true}');
+});
+
+test('reads multiple entries through one open archive handle', async () => {
+  const archive = makeZip([
+    { name: 'card.json', data: '{"card":true}', deflate: true },
+    { name: 'assets/other/image/art.png', data: 'image-bytes' }
+  ]);
+  const opened = await openZipArchive(archive);
+  try {
+    assert.deepEqual(opened.entries.map(entry => entry.name), ['card.json', 'assets/other/image/art.png']);
+    const card = opened.entries.find(entry => entry.name === 'card.json');
+    const art = opened.entries.find(entry => entry.name === 'assets/other/image/art.png');
+    assert.equal((await opened.readEntry(card)).toString('utf8'), '{"card":true}');
+    assert.equal((await opened.readEntry(art)).toString('utf8'), 'image-bytes');
+  } finally {
+    await opened.close();
+  }
 });

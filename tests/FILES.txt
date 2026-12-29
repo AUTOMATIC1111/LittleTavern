@@ -19,8 +19,7 @@ backends.test.js: backend discovery, tool support and prefill capability on chat
 library.test.js: character, chat, card import, Seraphina starter card archive, author note, export, avatar, and canonical last message timestamp tests
 avatar-resize.test.js: avatar resize limits, orientation, format, metadata, resized dimensions, and fallback tests
 card-import.test.js: PNG and JSON card parsing and depth prompt tests
-charx-import.test.js: prefixed charx archive import, card field and lorebook cleanup, bundled card asset extraction and reference protection, encoded asset URI entry matching, unsupported avatar skipping, card import media policy and limits, import summary counts, avatars, Risu tag rewriting, disabled lorebook entries, duplicate name policy, archive size limits, static risu image tag rewrite, card asset markdown fallback, and charx API import and asset serving tests
-zip.test.js: plain and prefixed ZIP64 archives with extensible end records, and post-directory records not mistaken for a prefixed archive offset
+zip.test.js: plain and prefixed ZIP64 archives with extensible end records, shared archive handle entry reads, and post-directory records not mistaken for a prefixed archive offset
 parser.test.js: markdown escaping and rendering tests
 performance.test.js: realistic prefix-reuse performance budgets for a 100-token logprobs token-reroll stream and ten message edits with recent token-heavy logprob messages, measured through the full app and extension paths
 virtual-window.test.js: message height estimates, offset building, window lookup, overscan, the minimum mounted message floor, the mounted height cap and nearest-message trimming, clamping, and spacer balance tests
@@ -75,7 +74,7 @@ app-tools.test.js: tool group four-state selection, group and per-tool control t
 app-extensions.test.js: extension draft comparison, missing draft entries, and revert-to-loaded extension state tests
 deleted-characters.test.js: character trash listing, restore id allocation, chats-only records, and purge tests
 image-metadata.test.js: remote image url collection, metadata storage, lookup, and persistence tests
-ui-settings.test.js: UI settings defaults, merge, font override normalization and validation, action button layout, button overflow limits, archived chat retention bounds, portrait tab scope, prefill progress validation, continuation fallback mode validation, keyboard shortcut bindings and validation, card import setting defaults, and clamping tests
+ui-settings.test.js: UI settings defaults, merge, font override normalization and validation, action button layout, button overflow limits, archived chat retention bounds, portrait tab scope, prefill progress validation, continuation fallback mode validation, keyboard shortcut bindings and validation, generic card import setting defaults, and clamping tests
 settings-lock.test.js: serialized settings update tests
 settings-controller.test.js: path commits that leave other staged paths alone, whole-draft apply, revert, debounced and serialized saves, authoritative saved values, and disposal tests
 settings-definition.test.js: settings definition load, defaults, dirty tracking, revert, save, and onApply tests
@@ -98,6 +97,7 @@ temporary-tabs.test.js: temporary tab persistence across tab switches, closing, 
 app-generation.test.js: headless real and inline tool calls, hidden macro leading whitespace, image-only composer prompt, raw prompt text for text mode with continuation and draft turns, prompt progress visibility, failed context load gating, abort, stream error, and save conflict tests
 app-reference-pick.test.js: headless character-only and reference chat selection through the character and chat sidebars, small-screen sidebar switching, cancellation, and panel restoration tests
 app-character-changes.test.js: headless changes tab grouping, hunk revert, structural revert, avatar crop revert, and tab selection tests
+app-character-import.test.js: import summary toast modes and card import UI settings payload tests
 index-template.test.js: app template tag balance test
 character-changes.test.js: change collection, hunk diffs, changed-word highlighting, greeting alignment, greeting image flag and reference change descriptions and alignment after deletion and edits, tags, persona fields, lorebook entries, avatar, and avatar crop tests
 fade-image.test.js: pending source swap cancellation tests
@@ -107,7 +107,7 @@ app-providers.test.js: connection selection activation, quick commit flushing be
 option-source.test.js: model source key matching and option source cache sharing, deduplication, forced reload, subscriber, error state, and unused entry pruning tests
 quick-settings.test.js: quick pin storage validation, shared parameter conversion including object-only JSON, segmented control unselect flag, core path commits that survive a settings page apply, active connection controller quick entries, open connection draft sharing, visible reorder with hidden pins, shared quick explanation text with hint and tooltip, reactive dynamic option text, and extras staging and pinning tests
 extension-settings.test.js: field validation and coercion, registry label lookup, single-path commits that keep staged edits, quick entries from extension fields, and generated panel registration tests
-component-templates.test.js: runtime compilation of the generated settings, async select, tools, settings tab, shortcut recorder, settings panel, chat message, greeting media, greeting preview, and login picker view templates, and the Bookquotes settings panel, including and-joined control expressions
+component-templates.test.js: runtime compilation of the generated settings, async select, tools, settings tab, shortcut recorder, settings panel, chat message, greeting media, greeting preview, and login picker view templates, the Bookquotes settings panel, segmented boolean field rendering, and and-joined control expressions
 picker-scene.test.js: seasonal solar arc, symmetry, moon visibility, date-changing moon times and phase, and lunar phase shape tests
 app-prompt-instructions.test.js: extension context prompt append, mode include, and character author note assembly tests
 reasoning-panel.test.js: shared reasoning panel start, stream, status badge, error display, toggle, dismiss, and stale controller tests

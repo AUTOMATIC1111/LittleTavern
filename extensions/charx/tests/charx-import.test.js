@@ -3,19 +3,33 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { makeZip } from './support/zip.js';
-import { startServer } from './support/server-process.js';
-import { CardImportError } from '../lib/card-import.js';
-import { rewriteStaticRisuImages, sanitizeCharxCard } from '../lib/charx-import.js';
-import { readZipEntries, readZipEntry } from '../lib/zip.js';
-import { parseMarkdown } from '../public/parser.js';
-import { appOptions } from '../public/app-options.js';
+import { makeZip } from '../../../tests/support/zip.js';
+import { startServer } from '../../../tests/support/server-process.js';
+import { CardImportError } from '../../../lib/card-import.js';
+import { rewriteStaticRisuImages, sanitizeCharxCard } from '../charx-import.js';
+import { readZipEntries, readZipEntry } from '../../../lib/zip.js';
+import { parseMarkdown } from '../../../public/parser.js';
+import { appOptions } from '../../../public/app-options.js';
 
 const root = await fs.mkdtemp(path.join(os.tmpdir(), 'little-tavern-charx-'));
 process.env.TAVERN_STORAGE = root;
-const characters = await import('../lib/characters.js');
-const images = await import('../lib/character-images.js');
-const uiSettings = await import('../lib/ui-settings.js');
+const characters = await import('../../../lib/characters.js');
+const images = await import('../../../lib/character-images.js');
+const settingsStore = await import('../../../lib/settings.js');
+const uiSettings = await import('../../../lib/ui-settings.js');
+
+async function saveCharxSettings(targetUser, value) {
+  await settingsStore.updateSettings(targetUser, settings => {
+    if (!settings.extensionData || typeof settings.extensionData !== 'object' || Array.isArray(settings.extensionData)) {
+      settings.extensionData = {};
+    }
+    const current = settings.extensionData.charx;
+    settings.extensionData.charx = {
+      ...(current && typeof current === 'object' && !Array.isArray(current) ? current : {}),
+      ...value
+    };
+  });
+}
 
 const user = { handle: 'charx-user' };
 const png = Buffer.from(
@@ -91,6 +105,12 @@ test('imports prefixed charx archives with cleaned card fields and card assets',
   assert.equal(character.name, 'Charx Hero');
   assert.equal(character.hasAvatar, true);
   assert.equal(character.lorebookEntries, 5);
+  assert.equal(character.importSummary.format, '.charx');
+  assert.equal(character.importSummary.bytes, archive.length);
+  assert.equal(character.importSummary.greetings, 2);
+  assert.deepEqual(character.importSummary.lorebook, { entries: 5, disabled: 0 });
+  assert.equal(character.importSummary.avatar.imported, true);
+  assert.equal(character.importSummary.media.imported, 2);
 
   const loaded = await characters.getCharacterCard(user, character.id);
   assert.match(loaded.first_mes, /!\[Hero Happy\]\(embeded:\/\/assets\/other\/image\/Hero%20Happy\.png\)/);
@@ -190,7 +210,7 @@ test('applies card import media policy and limits to charx assets', async () => 
   ]);
 
   const discardUser = { handle: 'charx-discard-user' };
-  await uiSettings.saveUiSettings(discardUser, { charxUnusedMedia: 'discard' });
+  await saveCharxSettings(discardUser, { unusedMedia: 'discard' });
   const discarded = await characters.importCharacterCard(discardUser, { data: archive, filename: 'policy.charx' });
   const discardedAssets = await images.loadCharacterCardAssets(discardUser, discarded.id);
   assert.deepEqual(discardedAssets.map(asset => asset.name).sort(), ['Used Greeting', 'Used Lore']);
@@ -204,7 +224,7 @@ test('applies card import media policy and limits to charx assets', async () => 
   });
 
   const limitedUser = { handle: 'charx-limit-user' };
-  await uiSettings.saveUiSettings(limitedUser, { charxUnusedMedia: 'keep', charxMaxAssets: 2 });
+  await saveCharxSettings(limitedUser, { unusedMedia: 'keep', maxAssets: 2 });
   const limited = await characters.importCharacterCard(limitedUser, { data: archive, filename: 'policy.charx' });
   const limitedAssets = await images.loadCharacterCardAssets(limitedUser, limited.id);
   assert.equal(limitedAssets.length, 2);
@@ -236,14 +256,14 @@ test('applies card import media policy and limits to charx assets', async () => 
     ]
   );
   const sizeUser = { handle: 'charx-size-user' };
-  await uiSettings.saveUiSettings(sizeUser, { charxMaxTotalMb: 1 });
+  await saveCharxSettings(sizeUser, { maxTotalMb: 1 });
   const sizeLimited = await characters.importCharacterCard(sizeUser, { data: largeArchive, filename: 'large.charx' });
   const sizeAssets = await images.loadCharacterCardAssets(sizeUser, sizeLimited.id);
   assert.equal(sizeAssets.length, 1);
   assert.equal(sizeLimited.importSummary.media.overLimit, 1);
 });
 
-test('honors card import behavior settings for avatars, tags, lorebooks, duplicates, and archive size', async () => {
+test('honors card import behavior settings for tags, lorebooks, duplicates, and archive size', async () => {
   const user = { handle: 'charx-behavior-user' };
   const card = {
     spec: 'chara_card_v3',
@@ -267,14 +287,13 @@ test('honors card import behavior settings for avatars, tags, lorebooks, duplica
     { name: 'assets/icon/image/main.png', data: png },
     { name: 'assets/other/image/Behavior%20Art.png', data: png }
   ]);
+  await saveCharxSettings(user, { rewriteRisuTags: false });
   await uiSettings.saveUiSettings(user, {
-    cardImportCharxAvatar: false,
-    cardImportRewriteRisuTags: false,
     cardImportKeepDisabledLorebook: false,
     cardImportDuplicateNames: 'ask'
   });
   const imported = await characters.importCharacterCard(user, { data: archive, filename: 'behavior.charx' });
-  assert.equal(imported.hasAvatar, false);
+  assert.equal(imported.hasAvatar, true);
   assert.equal(imported.lorebookEntries, 1);
   const loaded = await characters.getCharacterCard(user, imported.id);
   assert.equal(loaded.first_mes, 'Show <img="Behavior Art">.');
@@ -288,13 +307,54 @@ test('honors card import behavior settings for avatars, tags, lorebooks, duplica
   const copied = await characters.importCharacterCard(user, { data: archive, filename: 'behavior.charx', duplicatePolicy: 'rename' });
   assert.equal(copied.id, 'Behavior Card-2');
 
+  const oversizedArchive = charxArchive(card, [
+    { name: 'assets/icon/image/main.png', data: png },
+    { name: 'assets/other/image/Behavior%20Art.png', data: png },
+    { name: 'padding.bin', data: Buffer.alloc(1024 * 1024, 0x41) }
+  ]);
+  await saveCharxSettings(user, { maxArchiveMb: 1 });
   await assert.rejects(
     characters.importCharacterCard(user, {
-      data: Buffer.concat([archive, Buffer.alloc(1024 * 1024)]),
-      filename: 'behavior.charx',
-      settings: { cardImportMaxCharxMb: 1 }
+      data: oversizedArchive,
+      filename: 'behavior.charx'
     }),
     error => error.status === 413
+  );
+});
+
+test('probes charx archives by content when the filename does not match', async () => {
+  const user = { handle: 'charx-probe-user' };
+  const card = {
+    spec: 'chara_card_v3',
+    spec_version: '3.0',
+    data: { name: 'Probe Charx', description: 'Content-probed card.' }
+  };
+  const character = await characters.importCharacterCard(user, {
+    data: charxArchive(card),
+    filename: 'mystery.bin',
+    mime: 'application/octet-stream'
+  });
+  assert.equal(character.name, 'Probe Charx');
+});
+
+test('rejects zip archives without a character card', async () => {
+  const user = { handle: 'charx-plain-zip-user' };
+  await assert.rejects(
+    characters.importCharacterCard(user, {
+      data: makeZip([{ name: 'notes.txt', data: 'nothing' }]),
+      filename: 'plain.bin',
+      mime: 'application/octet-stream'
+    }),
+    error => error instanceof CardImportError && error.message === 'Unsupported character card file'
+  );
+  await assert.rejects(
+    characters.importCharacterCard(user, {
+      data: Buffer.alloc(1024 * 1024 + 1, 0x41),
+      filename: 'oversized.bin',
+      mime: 'application/octet-stream',
+      settings: { cardImportMaxCardMb: 1 }
+    }),
+    error => error instanceof CardImportError && error.message === 'Unsupported character card file'
   );
 });
 
@@ -357,9 +417,15 @@ test('imports charx archives and serves card assets through the API', async () =
     const settingsResponse = await fetch(`${server.url}/api/ui-settings`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json', cookie },
-      body: JSON.stringify({ cardImportDuplicateNames: 'ask', cardImportMaxCharxMb: 1 })
+      body: JSON.stringify({ cardImportDuplicateNames: 'ask' })
     });
     assert.equal(settingsResponse.status, 200);
+    const charxSettingsResponse = await fetch(`${server.url}/api/extensions/charx/data`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ maxArchiveMb: 1 })
+    });
+    assert.equal(charxSettingsResponse.status, 200);
     const importHeaders = {
       'content-type': 'application/octet-stream',
       'x-card-filename': encodeURIComponent('api-charx.charx'),
@@ -374,10 +440,15 @@ test('imports charx archives and serves card assets through the API', async () =
     });
     assert.equal(copyResponse.status, 201);
     assert.equal((await copyResponse.json()).character.id, 'API Charx-2');
+    const oversizedArchive = charxArchive(card, [
+      { name: 'assets/icon/image/main.png', data: png },
+      { name: 'assets/other/image/Api Art.png', data: png },
+      { name: 'padding.bin', data: Buffer.alloc(1024 * 1024, 0x41) }
+    ]);
     const tooLarge = await fetch(`${server.url}/api/characters/import`, {
       method: 'POST',
       headers: importHeaders,
-      body: Buffer.concat([archive, Buffer.alloc(1024 * 1024)])
+      body: oversizedArchive
     });
     assert.equal(tooLarge.status, 413);
   } finally {

@@ -1,3 +1,4 @@
 <div v-if="settingsPanelRendered('card-import')" v-show="settingsPanelShown('card-import')" data-settings-category="card-import" class="settings-options">
   <settings-fields :settings="coreSettingsController" category="card-import"></settings-fields>
+  <extension-settings-panel v-for="panel in extensionSettingsPanelsIn('card-import')" :key="panel.id" :panel="panel"></extension-settings-panel>
 </div>

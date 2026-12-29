@@ -1,18 +1,14 @@
-import { CardImportError } from './card-import.js';
-import { detectImageType } from './image-utils.js';
-import { isPlainObject } from './objects.js';
-import { readZipEntries, readZipEntry } from './zip.js';
-import { formatAssetImageMarkdown } from '../public/asset-uri.js';
+import { CardImportError } from '../../lib/card-import.js';
+import { detectImageType } from '../../lib/image-utils.js';
+import { isPlainObject } from '../../lib/objects.js';
+import { openZipArchive } from '../../lib/zip.js';
+import { formatAssetImageMarkdown } from '../../public/asset-uri.js';
 
 const EMBEDED_PREFIX = 'embeded://';
 const MAX_CARD_BYTES = 32 * 1024 * 1024;
 const MAX_ASSET_BYTES = 32 * 1024 * 1024;
 const IMAGE_EXTENSIONS = /\.(?:webp|png|jpe?g|gif|avif)$/i;
 const RISU_IMAGE_TAG = /<img\b(?:"[^"]*"|'[^']*'|[^>"'])*>/gi;
-
-export function isCharxFilename(filename) {
-  return /\.charx$/i.test(String(filename ?? ''));
-}
 
 function assetArchivePath(uri) {
   const value = String(uri ?? '');
@@ -162,72 +158,87 @@ export function sanitizeCharxCard(card) {
   return output;
 }
 
-export async function readCharxCard(buffer, options = {}) {
-  if (!Buffer.isBuffer(buffer) || buffer.length === 0) throw new CardImportError('Card archive is empty');
-  const maxImageBytes = Number.isFinite(options.maxImageBytes) && options.maxImageBytes > 0
-    ? options.maxImageBytes
-    : MAX_ASSET_BYTES;
-  const includeAvatar = options.includeAvatar !== false;
-  let entries;
+export async function openCharxArchive(input) {
+  if (Buffer.isBuffer(input) ? input.length === 0 : !input) throw new CardImportError('Card archive is empty');
+  let zip;
   try {
-    entries = await readZipEntries(buffer);
+    zip = await openZipArchive(input);
   } catch {
     throw new CardImportError('Invalid .charx archive');
   }
-  const cardEntry = entries.find(entry => entry.name === 'card.json');
-  if (!cardEntry) throw new CardImportError('No character card data found in this .charx archive');
-  if (cardEntry.size > MAX_CARD_BYTES) throw new CardImportError('Card data in .charx archive is too large');
-  let card;
   try {
-    card = JSON.parse((await readZipEntry(buffer, cardEntry)).toString('utf8').replace(/^\uFEFF/, ''));
-  } catch {
-    throw new CardImportError('Invalid character card data in .charx archive');
-  }
-  if (!isPlainObject(card)) throw new CardImportError('Invalid character card data in .charx archive');
-
-  const data = isPlainObject(card.data) ? card.data : card;
-  const assetList = Array.isArray(data.assets) ? data.assets : [];
-  const entriesByName = new Map();
-  for (const entry of entries) {
-    entriesByName.set(entry.name, entry);
-    const decodedName = decodedPath(entry.name);
-    if (!entriesByName.has(decodedName)) entriesByName.set(decodedName, entry);
-  }
-  const mainIcons = new Set(assetList.filter(asset => isPlainObject(asset) && asset.type === 'icon' && asset.name === 'main'));
-  let avatar = null;
-  if (includeAvatar) {
-    for (const asset of mainIcons) {
-      const entry = archiveEntryForUri(entriesByName, asset.uri);
-      if (!entry || entry.size > maxImageBytes) continue;
-      try {
-        const bytes = await readZipEntry(buffer, entry);
-        if (!detectImageType(bytes)) continue;
-        avatar = bytes;
-      } catch {
-        avatar = null;
-      }
-      if (avatar) break;
+    const entries = zip.entries;
+    const cardEntry = entries.find(entry => entry.name === 'card.json');
+    if (!cardEntry) throw new CardImportError('No character card data found in this .charx archive');
+    if (cardEntry.size > MAX_CARD_BYTES) throw new CardImportError('Card data in .charx archive is too large');
+    let card;
+    try {
+      card = JSON.parse((await zip.readEntry(cardEntry)).toString('utf8').replace(/^\uFEFF/, ''));
+    } catch {
+      throw new CardImportError('Invalid character card data in .charx archive');
     }
-  }
+    if (!isPlainObject(card)) throw new CardImportError('Invalid character card data in .charx archive');
 
-  const assets = [];
-  const seenUris = new Set();
-  for (const asset of assetList) {
-    if (!isPlainObject(asset) || mainIcons.has(asset)) continue;
-    const sourceUri = String(asset.uri ?? '');
-    if (!sourceUri.startsWith(EMBEDED_PREFIX) || seenUris.has(sourceUri)) continue;
-    const entry = archiveEntryForUri(entriesByName, sourceUri);
-    if (!entry) continue;
-    seenUris.add(sourceUri);
-    assets.push({
-      name: String(asset.name ?? assetArchivePath(sourceUri).split('/').pop() ?? ''),
-      type: String(asset.type ?? ''),
-      sourceUri,
-      entry
-    });
+    const data = isPlainObject(card.data) ? card.data : card;
+    const assetList = Array.isArray(data.assets) ? data.assets : [];
+    const entriesByName = new Map();
+    for (const entry of entries) {
+      entriesByName.set(entry.name, entry);
+      const decodedName = decodedPath(entry.name);
+      if (!entriesByName.has(decodedName)) entriesByName.set(decodedName, entry);
+    }
+    const mainIcons = new Set(assetList.filter(asset => isPlainObject(asset) && asset.type === 'icon' && asset.name === 'main'));
+    const assets = [];
+    const seenUris = new Set();
+    for (const asset of assetList) {
+      if (!isPlainObject(asset) || mainIcons.has(asset)) continue;
+      const sourceUri = String(asset.uri ?? '');
+      if (!sourceUri.startsWith(EMBEDED_PREFIX) || seenUris.has(sourceUri)) continue;
+      const entry = archiveEntryForUri(entriesByName, sourceUri);
+      if (!entry) continue;
+      seenUris.add(sourceUri);
+      assets.push({
+        name: String(asset.name ?? assetArchivePath(sourceUri).split('/').pop() ?? ''),
+        type: String(asset.type ?? ''),
+        sourceUri,
+        entry
+      });
+    }
+    return { card, assets, mainIcons, entriesByName };
+  } finally {
+    await zip.close();
   }
+}
 
-  return { card, avatar, assets };
+export async function readCharxAvatar(readEntry, archive, options = {}) {
+  const maxImageBytes = Number.isFinite(options.maxImageBytes) && options.maxImageBytes > 0
+    ? options.maxImageBytes
+    : MAX_ASSET_BYTES;
+  let avatar = null;
+  for (const asset of archive.mainIcons) {
+    const entry = archiveEntryForUri(archive.entriesByName, asset.uri);
+    if (!entry || entry.size > maxImageBytes) continue;
+    try {
+      const bytes = await readEntry(entry);
+      if (!detectImageType(bytes)) continue;
+      avatar = bytes;
+    } catch {
+      avatar = null;
+    }
+    if (avatar) break;
+  }
+  return avatar;
+}
+
+export async function readCharxCard(input, options = {}) {
+  const archive = await openCharxArchive(input);
+  const zip = await openZipArchive(input);
+  try {
+    const avatar = await readCharxAvatar(entry => zip.readEntry(entry), archive, options);
+    return { card: archive.card, avatar, assets: archive.assets };
+  } finally {
+    await zip.close();
+  }
 }
 
 function addUniqueAlias(map, key, record) {

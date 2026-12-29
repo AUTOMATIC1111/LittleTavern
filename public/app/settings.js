@@ -55,6 +55,16 @@ export function uiSettingsPayload(settings) {
     fontSubsets: settings.fontSubsets,
     fontOverrides: settings.fontOverrides || {},
     characterPageSize: settings.characterPageSize,
+    cardImportMaxCardMb: settings.cardImportMaxCardMb,
+    cardImportResizeAvatar: settings.cardImportResizeAvatar !== false,
+    cardImportKeepDisabledLorebook: settings.cardImportKeepDisabledLorebook !== false,
+    cardImportOpenAfterImport: settings.cardImportOpenAfterImport !== false,
+    cardImportDuplicateNames: isValidCoreSettingValue('cardImportDuplicateNames', settings.cardImportDuplicateNames)
+      ? settings.cardImportDuplicateNames
+      : coreDefault('cardImportDuplicateNames'),
+    cardImportShowSummary: isValidCoreSettingValue('cardImportShowSummary', settings.cardImportShowSummary)
+      ? settings.cardImportShowSummary
+      : coreDefault('cardImportShowSummary'),
     archivedChatRetentionDays: settings.archivedChatRetentionDays,
     customCss: settings.customCss,
     personaId: settings.personaId,

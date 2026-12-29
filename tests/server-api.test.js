@@ -406,14 +406,32 @@ test('rejects malformed JSON and oversized bodies', async () => {
     assert.equal(oversizedJson.status, 413);
     assert.equal(oversizedJson.json.error, 'Request body is too large');
 
+    const limit = await api(server, '/api/ui-settings', {
+      method: 'PUT',
+      cookie: user.cookie,
+      body: { cardImportMaxCardMb: 1 }
+    });
+    assert.equal(limit.status, 200);
     const oversized = await api(server, '/api/characters/import', {
       method: 'POST',
       cookie: user.cookie,
-      rawBody: 'x'.repeat(33 * 1024 * 1024),
-      headers: { 'content-type': 'application/octet-stream' }
+      rawBody: JSON.stringify({
+        spec: 'chara_card_v2',
+        spec_version: '2.0',
+        data: { name: 'Oversized Card', description: 'x'.repeat(1024 * 1024 + 16) }
+      }),
+      headers: { 'content-type': 'application/json' }
     });
     assert.equal(oversized.status, 413);
     assert.equal(oversized.json.error, 'Card file is too large');
+    const unmatched = await api(server, '/api/characters/import', {
+      method: 'POST',
+      cookie: user.cookie,
+      rawBody: 'x'.repeat(1024 * 1024 + 16),
+      headers: { 'content-type': 'application/octet-stream' }
+    });
+    assert.equal(unmatched.status, 400);
+    assert.equal(unmatched.json.error, 'Unsupported character card file');
   });
 });
 

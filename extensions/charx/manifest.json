@@ -1,0 +1,14 @@
+{
+  "name": "Charx import",
+  "version": "1.0.0",
+  "description": "Import RisuAI .charx character cards with bundled media.",
+  "public": ["settings.js"],
+  "characterImports": [
+    {
+      "id": "charx",
+      "extensions": [".charx"],
+      "mimeTypes": ["application/zip"],
+      "order": 10
+    }
+  ]
+}

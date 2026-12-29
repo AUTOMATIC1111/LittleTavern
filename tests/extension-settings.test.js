@@ -35,6 +35,40 @@ test('validates field descriptors and coerces values by type', () => {
   assert.throws(() => normalizeFieldDescriptors([{ path: '__proto__.x', label: 'A' }]));
   assert.throws(() => normalizeFieldDescriptors([{ path: 'mode', label: 'Mode', type: 'enum', options: [{ id: 'a', label: 'A', description: 5 }] }]));
   assert.throws(() => normalizeFieldDescriptors([{ path: 'soft', label: 'Soft', type: 'integer', min: 0, max: 10, softMax: 'yes' }]));
+  assert.throws(() => normalizeFieldDescriptors([{ path: 'toggle', label: 'Toggle', type: 'boolean', control: 'segmented' }]));
+  assert.throws(() => normalizeFieldDescriptors([{ path: 'toggle', label: 'Toggle', type: 'boolean', options: [{ id: 'on', label: 'On' }, { id: 'off', label: 'Off' }] }]));
+  assert.throws(() => normalizeFieldDescriptors([{ path: 'toggle', label: 'Toggle', type: 'boolean', options: [{ id: true, label: 'On' }] }]));
+  assert.throws(() => normalizeFieldDescriptors([{
+    path: 'toggle',
+    label: 'Toggle',
+    type: 'boolean',
+    control: 'select',
+    options: [{ id: false, label: 'Off' }, { id: true, label: 'On' }]
+  }]));
+
+  const [toggle, implicitToggle] = normalizeFieldDescriptors([
+    {
+      path: 'toggle',
+      label: 'Toggle',
+      type: 'boolean',
+      control: 'segmented',
+      options: [
+        { id: false, label: 'Keep original' },
+        { id: true, label: 'Downscale' }
+      ]
+    },
+    {
+      path: 'implicitToggle',
+      label: 'Implicit toggle',
+      type: 'boolean',
+      options: [
+        { id: false, label: 'Off' },
+        { id: true, label: 'On' }
+      ]
+    }
+  ]);
+  assert.deepEqual(toggle.options.map(option => option.id), [false, true]);
+  assert.equal(implicitToggle.control, 'segmented');
 
   const [number, soft, mode, text, live] = normalizeFieldDescriptors([
     { path: 'count', label: 'Count', type: 'integer', min: 0, max: 10, emptyAs: 0 },

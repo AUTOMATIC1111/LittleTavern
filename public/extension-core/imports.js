@@ -2,6 +2,24 @@ import { reactive } from 'vue';
 import { byDeclaredOrder } from '../primitives.js';
 
 export const importHandlers = reactive([]);
+export const characterImportFormats = reactive([]);
+
+export function declareCharacterImportFormats(extensions) {
+  const formats = [];
+  for (const extension of Array.isArray(extensions) ? extensions : []) {
+    if (!extension || extension.enabled !== true || !Array.isArray(extension.characterImports)) continue;
+    for (const declaration of extension.characterImports) {
+      if (!declaration || typeof declaration.id !== 'string' || !declaration.id) continue;
+      formats.push({
+        extensionId: String(extension.id ?? ''),
+        id: declaration.id,
+        extensions: Array.isArray(declaration.extensions) ? declaration.extensions.filter(item => typeof item === 'string') : [],
+        mimeTypes: Array.isArray(declaration.mimeTypes) ? declaration.mimeTypes.filter(item => typeof item === 'string') : []
+      });
+    }
+  }
+  characterImportFormats.splice(0, characterImportFormats.length, ...formats);
+}
 
 function validateImportHandler(handler) {
   if (!handler || typeof handler !== 'object' || Array.isArray(handler)) {

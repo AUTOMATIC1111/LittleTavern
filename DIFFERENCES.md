@@ -59,11 +59,11 @@ What carries over:
 - SillyTavern JSONL chats through import and export. Import keeps swipes, `extra`, `chat_metadata`, and unknown
   legacy fields; export writes SillyTavern JSONL and flags lossy swipes.
 - PNG and JSON character cards, including V2 cards, embedded character books, and SillyTavern depth prompts.
-- Light `.charx` imports: standard card fields, main icon avatar, cleaned lorebook entries, and bundled PNG, JPEG, and
-  WebP card assets available through canonical `embeded://` markdown image links. Static Risu image tags are converted
-  to that markdown form. Card import settings control upload and image size limits, unused media policy, avatar import
-  and resizing, Risu tag rewriting, disabled lorebook entries, duplicate names, post-import selection, and media skip
-  summaries.
+- Light `.charx` imports through the bundled Charx import extension: standard card fields, main icon avatar, cleaned
+  lorebook entries, and bundled PNG, JPEG, and WebP card assets available through canonical `embeded://` markdown image
+  links. Static Risu image tags are converted to that markdown form. Card import settings control upload limits,
+  disabled lorebook entries, duplicate names, post-import selection, and media skip summaries; the Charx import panel
+  controls archive and image size limits, unused media policy, and Risu tag rewriting.
 - JSON lorebooks.
 - prompt presets, imported into context builders.
 - text completion instruct templates.

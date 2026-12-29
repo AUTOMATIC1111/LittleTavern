@@ -1,0 +1,6 @@
+manifest.json: Charx import extension manifest with .charx character import declaration
+settings.js: charx import defaults, bounded normalization, and settings field descriptors for archive and image limits, unused media, and Risu tag rewriting
+client.js: Charx import settings definition and Card import category panel registration
+charx-import.js: light RisuAI .charx archive extraction through a shared archive handle with card.json parsing, deferred main icon extraction within the image limit, encoded archive path matching, Risu extension and asset manifest stripping, lorebook folder and inactive data entry filtering, decorator stripping and at-depth mapping, static tag rewrite, supported bundled image descriptors, and referenced embedded URI scanning
+server.js: zip probe and two-phase charx import provider that prepares card data, then reopens one archive handle for avatar and staged asset extraction using extension settings, media limits, unused media policy, card rewriting, avatar result, format label, and media import summary
+tests/charx-import.test.js: charx parser, settings, media policy and limits, encoded path matching, avatar and lorebook options, duplicate and archive limits, static tag rewrite, client fallback resolution, and API import tests

@@ -359,7 +359,7 @@ export const appOptions = {
         { id: 'tabs', group: 'main', label: 'Tabs', keywords: 'tabs top tabs topbar left right middle dropdown hide hidden order layout mobile logout overflow' },
         { id: 'shortcuts', group: 'main', label: 'Shortcuts', keywords: 'shortcuts keyboard keys keybindings bindings hotkeys rebind record combination' },
         { id: 'characters', group: 'main', label: 'Characters', keywords: 'characters character list page size paging per page notes html preview render' },
-        { id: 'card-import', group: 'main', label: 'Card import', keywords: 'card cards import charx risu archive media image images assets unused discard keep limits max size count' },
+        { id: 'card-import', group: 'main', label: 'Card import', keywords: 'card cards import archive media image images assets unused discard keep limits max size count' },
         { id: 'context', group: 'main', label: 'Context', keywords: 'context merge system role sections prompt builder lorebook lorebooks cache protection disruptive positioning depth insertion reasoning send back tokens' },
         { id: 'tools', group: 'main', label: 'Tools', keywords: 'tools tool calling function calls inline macros fallbacks' },
         { id: 'routing', group: 'main', label: 'Model routing', keywords: 'model routing request types connections connection override auxiliary' },

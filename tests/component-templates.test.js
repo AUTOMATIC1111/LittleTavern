@@ -120,6 +120,18 @@ test('compiles the settings views', () => {
   }
 });
 
+test('renders segmented boolean settings as field cards', () => {
+  const field = {
+    type: 'boolean',
+    control: 'segmented',
+    options: [{ id: false, label: 'Keep original' }, { id: true, label: 'Downscale' }]
+  };
+  assert.equal(SettingsFields.methods.fieldTag(field), 'div');
+  assert.equal(SettingsFields.methods.fieldTag({ type: 'boolean' }), 'label');
+  assert.equal(SettingsControl.computed.useSegmented.call({ field, options: [] }), true);
+  assert.equal(SettingsControl.computed.useSegmented.call({ field: { type: 'boolean' }, options: [] }), false);
+});
+
 test('compiles control branches with expressions joined by and', () => {
   const template = '<div v-if="a"></div><div v-else-if="b && c"></div><div v-else-if="d"></div>';
   assert.doesNotThrow(() => compile(template));

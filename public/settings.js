@@ -295,124 +295,49 @@ const definitions = [
     keywords: 'card import limit cap maximum size megabytes png json chat'
   },
   {
-    pinId: 'card-import:cardImportMaxCharxMb',
-    category: 'card-import',
-    path: 'cardImportMaxCharxMb',
-    type: 'integer',
-    label: 'Max .charx archive size',
-    min: 1,
-    max: 1024,
-    step: 1,
-    unit: 'MB',
-    default: 256,
-    description: 'Maximum upload size for .charx character card archives.',
-    keywords: 'card import charx risu archive limit cap maximum size megabytes'
-  },
-  {
-    pinId: 'card-import:cardImportMaxImageMb',
-    category: 'card-import',
-    path: 'cardImportMaxImageMb',
-    type: 'integer',
-    label: 'Max single .charx image size',
-    min: 1,
-    max: 512,
-    step: 1,
-    unit: 'MB',
-    default: 32,
-    description: 'Maximum size of one bundled .charx image or main icon. Larger images are skipped.',
-    keywords: 'card import charx risu image media asset size limit cap maximum megabytes'
-  },
-  {
-    pinId: 'card-import:charxUnusedMedia',
-    category: 'card-import',
-    path: 'charxUnusedMedia',
-    type: 'enum',
-    label: 'Unused .charx media',
-    default: 'keep',
-    description: 'What to do with bundled .charx images that are not linked from the card.',
-    hint: 'Discard keeps only images referenced by embeded:// links in card fields, greetings, or lorebooks. Keep imports every supported image.',
-    keywords: 'card import charx risu media images assets unused discard keep remove strip',
-    options: [
-      { id: 'keep', label: 'Keep', description: 'Import every supported image bundled in the .charx archive.' },
-      { id: 'discard', label: 'Discard', description: 'Skip bundled images that no card field links to with an embeded:// link.' }
-    ]
-  },
-  {
-    pinId: 'card-import:charxMaxAssets',
-    category: 'card-import',
-    path: 'charxMaxAssets',
-    type: 'integer',
-    label: 'Max .charx images',
-    min: 1,
-    max: 20000,
-    step: 1,
-    default: 5000,
-    description: 'Maximum bundled images considered during a .charx import. Images beyond the limit are skipped.',
-    keywords: 'card import charx risu limit cap maximum count assets media images'
-  },
-  {
-    pinId: 'card-import:charxMaxTotalMb',
-    category: 'card-import',
-    path: 'charxMaxTotalMb',
-    type: 'integer',
-    label: 'Max total .charx image size',
-    min: 1,
-    max: 2048,
-    step: 1,
-    unit: 'MB',
-    default: 512,
-    description: 'Maximum combined uncompressed size of images saved from one .charx card. Images that would exceed the limit are skipped.',
-    keywords: 'card import charx risu limit cap maximum size megabytes media images'
-  },
-  {
-    pinId: 'card-import:cardImportCharxAvatar',
-    category: 'card-import',
-    path: 'cardImportCharxAvatar',
-    type: 'boolean',
-    label: 'Import .charx main icon as avatar',
-    default: true,
-    description: 'Save the main icon from a .charx card as the character avatar.',
-    keywords: 'card import charx risu avatar icon main image'
-  },
-  {
     pinId: 'card-import:cardImportResizeAvatar',
     category: 'card-import',
     path: 'cardImportResizeAvatar',
     type: 'boolean',
-    label: 'Resize imported avatars',
+    control: 'segmented',
+    label: 'Avatar resizing',
     default: true,
-    description: 'Downscale imported card avatars to fit 512 by 1024 when image resizing is available.',
-    keywords: 'card import avatar resize downscale image dimensions'
-  },
-  {
-    pinId: 'card-import:cardImportRewriteRisuTags',
-    category: 'card-import',
-    path: 'cardImportRewriteRisuTags',
-    type: 'boolean',
-    label: 'Rewrite Risu image tags',
-    default: true,
-    description: 'Convert static Risu <img="name"> tags in greetings to embedded markdown image links when they match a bundled image.',
-    keywords: 'card import charx risu image tags rewrite convert markdown'
+    description: 'How imported card avatars are stored.',
+    keywords: 'card import avatar resize downscale image dimensions',
+    options: [
+      { id: false, label: 'Keep original images', description: 'Store the uploaded avatar unchanged.' },
+      { id: true, label: 'Downscale to 512x1024', description: 'Fit imported avatars into a 512 by 1024 box when image resizing is available.' }
+    ]
   },
   {
     pinId: 'card-import:cardImportKeepDisabledLorebook',
     category: 'card-import',
     path: 'cardImportKeepDisabledLorebook',
     type: 'boolean',
-    label: 'Keep disabled lorebook entries',
+    control: 'segmented',
+    label: 'Disabled lorebook entries',
     default: true,
-    description: 'Import disabled entries from the character book as disabled. When off, disabled entries are skipped.',
-    keywords: 'card import lorebook entries disabled enabled skip filter'
+    description: 'What to do with disabled entries from the character book.',
+    keywords: 'card import lorebook entries disabled enabled skip filter',
+    options: [
+      { id: true, label: 'Keep as disabled', description: 'Import disabled entries and keep them disabled.' },
+      { id: false, label: 'Skip on import', description: 'Leave disabled entries out of the imported character book.' }
+    ]
   },
   {
     pinId: 'card-import:cardImportOpenAfterImport',
     category: 'card-import',
     path: 'cardImportOpenAfterImport',
     type: 'boolean',
-    label: 'Open imported character',
+    control: 'segmented',
+    label: 'After import',
     default: true,
-    description: 'Select a character after importing its card and open its latest chat when Restore last chat is on.',
-    keywords: 'card import open select character after import switch'
+    description: 'What happens after a card imports successfully.',
+    keywords: 'card import open select character after import switch',
+    options: [
+      { id: true, label: 'Open the character', description: 'Select the imported character and open its latest chat when Restore last chat is on.' },
+      { id: false, label: 'Keep current view', description: 'Do not switch away from the current character or view after importing.' }
+    ]
   },
   {
     pinId: 'card-import:cardImportDuplicateNames',
@@ -432,11 +357,17 @@ const definitions = [
     pinId: 'card-import:cardImportShowSummary',
     category: 'card-import',
     path: 'cardImportShowSummary',
-    type: 'boolean',
-    label: 'Show import summary',
-    default: true,
-    description: 'Show a toast after importing a .charx card when bundled media was skipped or discarded.',
-    keywords: 'card import summary toast media skipped unsupported limit unused'
+    type: 'enum',
+    control: 'segmented',
+    label: 'Show import summary toast',
+    default: 'warnings',
+    description: 'When to show a toast summarizing the imported card, including greetings, lorebook entries, tokens, avatar, and bundled media.',
+    keywords: 'card import summary toast media tokens greetings lorebook avatar skipped unsupported limit unused',
+    options: [
+      { id: 'always', label: 'Always', description: 'Show an import summary toast after every import.' },
+      { id: 'warnings', label: 'Only with warnings', description: 'Show an import summary toast only when the import has warnings, such as skipped media.' },
+      { id: 'never', label: 'Never', description: 'Never show an import summary toast.' }
+    ]
   },
   {
     pinId: 'context:lorebooksEnabled',
