@@ -281,6 +281,22 @@ const definitions = [
     description: 'Show the rendered Creator\'s notes preview with markdown, HTML, and CSS.'
   },
   {
+    pinId: 'card-export:cardExportSpec',
+    category: 'card-export',
+    path: 'cardExportSpec',
+    type: 'enum',
+    control: 'segmented',
+    label: 'Exported card spec',
+    default: 'keep',
+    description: 'Which character card spec PNG and JSON exports write. .charx export always writes CCv3.',
+    keywords: 'card export spec version v2 v3 ccv2 ccv3 character png json charx',
+    options: [
+      { id: 'keep', label: 'Keep stored', description: 'Write PNG and JSON exports with the spec the character is stored with.' },
+      { id: 'ccv2', label: 'CCv2', description: 'Write chara_card_v2 character cards.' },
+      { id: 'ccv3', label: 'CCv3', description: 'Write chara_card_v3 character cards.' }
+    ]
+  },
+  {
     pinId: 'card-import:cardImportMaxCardMb',
     category: 'card-import',
     path: 'cardImportMaxCardMb',

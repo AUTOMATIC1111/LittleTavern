@@ -44,6 +44,10 @@
           JSON
           <span class="icon icon-character-export" aria-hidden="true"></span>
         </button>
+        <button v-for="format in characterExportFormats" :key="format.id" type="button" class="btn btn-secondary character-export-button" :title="format.title" :aria-label="format.title" :disabled="extensionBusy || characterEditSaving || characterEditLoading || characterExporting" @click="exportCharacter(format.id)">
+          {{ format.label }}
+          <span class="icon icon-character-export" aria-hidden="true"></span>
+        </button>
         <icon-button
           icon="icon-delete"
           label="Delete character"

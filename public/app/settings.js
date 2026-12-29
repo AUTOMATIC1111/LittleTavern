@@ -55,6 +55,9 @@ export function uiSettingsPayload(settings) {
     fontSubsets: settings.fontSubsets,
     fontOverrides: settings.fontOverrides || {},
     characterPageSize: settings.characterPageSize,
+    cardExportSpec: isValidCoreSettingValue('cardExportSpec', settings.cardExportSpec)
+      ? settings.cardExportSpec
+      : coreDefault('cardExportSpec'),
     cardImportMaxCardMb: settings.cardImportMaxCardMb,
     cardImportResizeAvatar: settings.cardImportResizeAvatar !== false,
     cardImportKeepDisabledLorebook: settings.cardImportKeepDisabledLorebook !== false,

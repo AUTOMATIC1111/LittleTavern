@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openZipArchive, readZipEntries, readZipEntry } from '../lib/zip.js';
+import { createZip, openZipArchive, readZipEntries, readZipEntry } from '../lib/zip.js';
 import { makeZip } from './support/zip.js';
 
 const CRC_TABLE = new Uint32Array(256);
@@ -72,6 +72,21 @@ test('reads plain and prefixed archives with zip64 extensible records', async ()
   }
 });
 
+test('writes spec-compliant offsets for prefixed zip archives and rejects sentinel entry counts', async () => {
+  const archive = createZip([{ name: 'card.json', data: '{"ok":true}' }], { baseOffset: 123 });
+  const prefixed = Buffer.concat([Buffer.alloc(123, 0x41), archive]);
+  const eocdOffset = archive.length - 22;
+  const centralOffset = archive.readUInt32LE(eocdOffset + 16);
+  assert.equal(prefixed.readUInt32LE(centralOffset), 0x02014b50);
+  const entries = await readZipEntries(prefixed);
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].localOffset, 123);
+  assert.equal(prefixed.readUInt32LE(entries[0].localOffset), 0x04034b50);
+  assert.equal((await readZipEntry(prefixed, entries[0])).toString('utf8'), '{"ok":true}');
+  const tooMany = Array.from({ length: 0xffff }, (_, index) => ({ name: `f${index}`, data: '' }));
+  assert.throws(() => createZip(tooMany), /Zip archive has too many entries/);
+});
+
 test('does not treat post-directory records as a prefixed archive offset', async () => {
   const archive = makeZip([{ name: 'card.json', data: '{"ok":true}' }]);
   const eocdOffset = archive.length - 22;
@@ -80,6 +95,26 @@ test('does not treat post-directory records as a prefixed archive offset', async
   const entries = await readZipEntries(withRecord);
   assert.equal(entries.length, 1);
   assert.equal((await readZipEntry(withRecord, entries[0])).toString('utf8'), '{"ok":true}');
+});
+
+test('creates stored and deflated zip archives readable by the shared reader', async () => {
+  const card = JSON.stringify({
+    spec: 'chara_card_v3',
+    data: { name: 'Archive', description: 'A character card body repeated for compression. '.repeat(20) }
+  });
+  const image = Buffer.from([1, 2, 3, 4, 255]);
+  const archive = createZip([
+    { name: 'card.json', data: Buffer.from(card), deflate: true },
+    { name: 'assets/other/image/Café Art.png', data: image }
+  ], { date: new Date(2026, 0, 1, 12, 34, 56) });
+  const entries = await readZipEntries(archive);
+  assert.deepEqual(entries.map(entry => entry.name), ['card.json', 'assets/other/image/Café Art.png']);
+  assert.equal(entries[0].method, 8);
+  assert.equal(entries[1].method, 0);
+  assert.equal((await readZipEntry(archive, entries[0])).toString('utf8'), card);
+  assert.deepEqual(await readZipEntry(archive, entries[1]), image);
+  assert.throws(() => createZip([{ name: 'same', data: 'a' }, { name: 'same', data: 'b' }]), /Duplicate zip entry/);
+  assert.throws(() => createZip([{ name: '', data: 'a' }]), /Zip entry name is required/);
 });
 
 test('reads multiple entries through one open archive handle', async () => {

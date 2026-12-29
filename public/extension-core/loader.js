@@ -1,4 +1,5 @@
 import { declareExtensionShortcuts, enabledExtensionIds, registerContextMode, registerTab, removeTab, resolveTab } from './registry.js';
+import { declareCharacterExportFormats } from './exports.js';
 import { declareCharacterImportFormats } from './imports.js';
 import { primeExtensionData, readChatExtensionData, writeChatExtensionData } from './storage.js';
 import { tabConditions } from './tab-conditions.js';
@@ -58,6 +59,7 @@ async function declareTabsFromExtensions(api) {
   primeExtensionData(extensions);
   declareExtensionShortcuts(extensions);
   declareCharacterImportFormats(extensions);
+  declareCharacterExportFormats(extensions);
   return { data, tabs: declareExtensionTabs(api, extensions.filter(extension => extension.clientUrl !== null)) };
 }
 

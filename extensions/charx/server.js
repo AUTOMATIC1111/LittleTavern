@@ -1,12 +1,14 @@
 import { httpError } from '../../lib/errors.js';
 import { openZipArchive, readZipEntries } from '../../lib/zip.js';
 import {
+  applyCharxAssetProperties,
   openCharxArchive,
   readCharxAvatar,
   referencedCharxAssetUris,
   rewriteStaticRisuImages,
   sanitizeCharxCard
 } from './charx-import.js';
+import { buildCharxArchive } from './charx-export.js';
 import { normalizeCharxSettings } from './settings.js';
 
 function sourceInput(source) {
@@ -76,14 +78,15 @@ async function finishCharxImport(input, archive, rawCard, settings, staging) {
           continue;
         }
         totalBytes += bytes.length;
-        savedAssets.push({ uri: saved.uri, name: saved.name });
+        savedAssets.push(saved);
         media.imported += 1;
       } catch (error) {
         if (Number.isInteger(error?.status)) throw error;
         media.failed += 1;
       }
     }
-    const card = settings.rewriteRisuTags ? rewriteStaticRisuImages(rawCard, savedAssets) : rawCard;
+    const rewritten = settings.rewriteRisuTags ? rewriteStaticRisuImages(rawCard, savedAssets) : rawCard;
+    const card = applyCharxAssetProperties(rewritten, savedAssets);
     return {
       card,
       avatar,
@@ -111,4 +114,18 @@ async function prepare(context) {
 
 export const characterImports = {
   charx: { probe, prepare }
+};
+
+export const characterExports = {
+  charx: {
+    export: context => buildCharxArchive({
+      card: context.card,
+      avatar: context.avatar,
+      assets: context.assets,
+      greetingImages: context.greetingImages,
+      readAsset: context.readAsset,
+      readGreetingImage: context.readGreetingImage,
+      settings: normalizeCharxSettings(context.extensionData)
+    })
+  }
 };

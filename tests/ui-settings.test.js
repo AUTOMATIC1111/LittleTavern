@@ -17,6 +17,18 @@ after(async () => {
   await fs.rm(root, { recursive: true, force: true });
 });
 
+test('validates exported card spec setting', async () => {
+  assert.equal(catalog.isValidCoreSettingValue('cardExportSpec', 'keep'), true);
+  assert.equal(catalog.isValidCoreSettingValue('cardExportSpec', 'ccv2'), true);
+  assert.equal(catalog.isValidCoreSettingValue('cardExportSpec', 'ccv3'), true);
+  assert.equal(catalog.isValidCoreSettingValue('cardExportSpec', 'ccv4'), false);
+  const specUser = { handle: 'card-export-spec-user' };
+  const saved = await uiSettings.saveUiSettings(specUser, { cardExportSpec: 'ccv2' });
+  assert.equal(saved.cardExportSpec, 'ccv2');
+  assert.equal((await uiSettings.loadUiSettings(specUser)).settings.cardExportSpec, 'ccv2');
+  await assert.rejects(uiSettings.saveUiSettings(specUser, { cardExportSpec: 'sometimes' }));
+});
+
 test('normalizes font subsets to canonical order', () => {
   assert.deepEqual(schema.normalizeFontSubsets(['latin-ext', 'latin']), ['latin', 'latin-ext']);
   assert.deepEqual(schema.normalizeFontSubsets(['runic', 'latin', 'greek']), ['latin', 'greek', 'runic']);
@@ -67,6 +79,7 @@ test('returns defaults when nothing is stored', async () => {
   assert.equal(result.settings.continueWithoutPrefill, 'message');
   assert.equal(result.settings.archivedChatRetentionDays, 7);
   assert.equal(result.settings.minMountedMessages, 120);
+  assert.equal(result.settings.cardExportSpec, 'keep');
   assert.equal(result.settings.cardImportMaxCardMb, 32);
   assert.equal(result.settings.cardImportResizeAvatar, true);
   assert.equal(result.settings.cardImportKeepDisabledLorebook, true);

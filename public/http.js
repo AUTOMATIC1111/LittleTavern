@@ -33,6 +33,39 @@ function jsonRequest(path, method, body) {
   });
 }
 
+function contentDispositionFilename(header) {
+  const value = String(header ?? '');
+  if (!value) return '';
+  const extended = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(value);
+  if (extended) {
+    try {
+      return decodeURIComponent(extended[1].trim().replace(/^"|"$/g, ''));
+    } catch {}
+  }
+  const plain = /filename\s*=\s*"([^"]*)"/i.exec(value) || /filename\s*=\s*([^;]+)/i.exec(value);
+  return plain ? plain[1].trim().replace(/^"|"$/g, '') : '';
+}
+
+async function downloadRequest(path) {
+  const method = 'GET';
+  let response;
+  try {
+    response = await fetch(path);
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error;
+    throw requestFailure(method, path, error?.message || 'Network request failed');
+  }
+  if (!response.ok) {
+    const contentType = response.headers.get('content-type') || '';
+    const data = contentType.includes('application/json') ? await response.json().catch(() => null) : null;
+    throw requestFailure(method, path, data?.error || response.statusText || 'Request failed', response.status);
+  }
+  return {
+    blob: await response.blob(),
+    filename: contentDispositionFilename(response.headers.get('content-disposition') || '')
+  };
+}
+
 function characterPath(characterId, suffix = '') {
   return `/api/characters/${encodeURIComponent(characterId)}${suffix}`;
 }
@@ -90,6 +123,7 @@ export const api = {
   saveCharacterSettings: (characterId, settings) => jsonRequest(characterPath(characterId, '/settings'), 'PUT', { settings }),
   character: characterId => request(characterPath(characterId)),
   characterExport: characterId => request(characterPath(characterId, '/export')),
+  characterExportFormat: (characterId, format) => downloadRequest(characterPath(characterId, `/export/${encodeURIComponent(format)}`)),
   characterAssets: characterId => request(characterPath(characterId, '/assets')),
   createCharacter: character => jsonRequest('/api/characters', 'POST', character),
   importCharacter: (file, options = {}) => request('/api/characters/import', {

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { charactersMethods } from '../public/app/characters.js';
+import { charactersComputed, charactersMethods } from '../public/app/characters.js';
+import { declareCharacterExportFormats } from '../public/extension-core/exports.js';
 import { uiSettingsPayload } from '../public/app/settings.js';
 import { DEFAULT_UI_SETTINGS } from '../public/ui-settings-schema.js';
 
@@ -86,6 +87,36 @@ test('import summary toast describes kept, missing, and media-less avatars', () 
   assert.match(app.toasts[2].message, /Images: none/);
 });
 
+test('character export formats publish enabled declarations in declared order', () => {
+  declareCharacterExportFormats([
+    { id: 'disabled', enabled: false, characterExports: [{ id: 'hidden', label: 'HIDDEN' }] },
+    {
+      id: 'charx',
+      enabled: true,
+      characterExports: [{ id: 'charx', label: 'CHARX', title: 'Export as .charx', order: 10 }]
+    },
+    {
+      id: 'duplicate',
+      enabled: true,
+      characterExports: [{ id: 'charx', label: 'DUPLICATE', title: 'Duplicate', order: 5 }]
+    },
+    {
+      id: 'other',
+      enabled: true,
+      characterExports: [{ id: 'alt', order: 20 }]
+    },
+    {
+      id: 'reserved',
+      enabled: true,
+      characterExports: [{ id: 'png', label: 'PNG' }, { id: 'json', label: 'JSON' }]
+    }
+  ]);
+  assert.deepEqual(charactersComputed.characterExportFormats.call({}), [
+    { extensionId: 'charx', id: 'charx', label: 'CHARX', title: 'Export as .charx', order: 10 },
+    { extensionId: 'other', id: 'alt', label: 'ALT', title: 'Export as alt', order: 20 }
+  ]);
+});
+
 test('UI settings payload includes card import settings', () => {
   const payload = uiSettingsPayload({
     ...DEFAULT_UI_SETTINGS,
@@ -94,8 +125,10 @@ test('UI settings payload includes card import settings', () => {
     cardImportKeepDisabledLorebook: false,
     cardImportOpenAfterImport: false,
     cardImportShowSummary: 'always',
-    cardImportDuplicateNames: 'ask'
+    cardImportDuplicateNames: 'ask',
+    cardExportSpec: 'ccv3'
   });
+  assert.equal(payload.cardExportSpec, 'ccv3');
   assert.equal(payload.cardImportMaxCardMb, 64);
   assert.equal(payload.cardImportResizeAvatar, false);
   assert.equal(payload.cardImportKeepDisabledLorebook, false);

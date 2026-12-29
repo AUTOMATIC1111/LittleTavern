@@ -65,6 +65,51 @@ test('collects manifest-declared extension defaults for new users', async () => 
   assert.equal((await extensions.listExtensions(user)).some(item => item.id === 'onboarding'), false);
 });
 
+test('normalizes declared character export formats', async () => {
+  assert.deepEqual(extensions.normalizeCharacterExportDeclarations(null), []);
+  assert.deepEqual(extensions.normalizeCharacterExportDeclarations([
+    { id: ' charx ', label: ' CHARX ', title: ' Export as .charx ', order: 10 },
+    { id: 'charx', label: 'Duplicate' },
+    { id: 'png', label: 'PNG' },
+    { id: 'json', label: 'JSON' },
+    { id: 'bad id', label: 'Invalid' },
+    { id: 'fallback' },
+    'not a format'
+  ]), [
+    { id: 'charx', label: 'CHARX', title: 'Export as .charx', order: 10 },
+    { id: 'fallback', label: 'FALLBACK', title: 'Export as FALLBACK' }
+  ]);
+  const list = await extensions.listExtensions(user);
+  assert.deepEqual(list.find(item => item.id === 'charx').characterExports, [
+    { id: 'charx', label: 'CHARX', title: 'Export as .charx', order: 10 }
+  ]);
+});
+
+test('assigns each character export format to one enabled extension', () => {
+  const declaration = (id, label, order) => ({ id, label, title: `Export as ${label}`, order });
+  const manifests = [
+    { id: 'zeta', enabledByDefault: true, hasServer: true, characterExports: [declaration('charx', 'ZETA', 20), declaration('other', 'OTHER', 1)] },
+    { id: 'alpha', enabledByDefault: true, hasServer: true, characterExports: [declaration('charx', 'ALPHA', 20)] },
+    { id: 'early', enabledByDefault: true, hasServer: true, characterExports: [declaration('charx', 'EARLY', 5)] },
+    { id: 'off', enabledByDefault: true, hasServer: true, characterExports: [declaration('charx', 'OFF', 1)] }
+  ];
+  const owners = extensions.characterExportOwners(manifests, { extensions: { off: false } });
+  assert.equal(owners.get('charx').manifest.id, 'early');
+  assert.equal(owners.get('other').manifest.id, 'zeta');
+  const tied = extensions.characterExportOwners(manifests.slice(0, 2), {});
+  assert.equal(tied.get('charx').manifest.id, 'alpha');
+  const fallback = extensions.characterExportOwners(manifests, { extensions: { early: false, off: false, zeta: false } });
+  assert.equal(fallback.get('charx').manifest.id, 'alpha');
+  assert.equal(fallback.has('other'), false);
+  const unavailable = [
+    { id: 'hidden', enabledByDefault: true, hidden: true, hasServer: true, characterExports: [declaration('charx', 'HIDDEN', 1)] },
+    { id: 'noserver', enabledByDefault: true, hasServer: false, characterExports: [declaration('charx', 'NO SERVER', 2)] },
+    { id: 'working', enabledByDefault: true, hasServer: true, characterExports: [declaration('charx', 'WORKING', 10)] }
+  ];
+  const availableOwners = extensions.characterExportOwners(unavailable, {});
+  assert.equal(availableOwners.get('charx').manifest.id, 'working');
+});
+
 test('normalizes declared extension tabs', () => {
   assert.deepEqual(extensions.normalizeTabDeclarations(null), []);
   assert.deepEqual(extensions.normalizeTabDeclarations([

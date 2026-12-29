@@ -1,5 +1,5 @@
 import { api as httpApi } from '../http.js';
-import { characterCardName, characterCardPng, characterFileName } from '../card-export.js';
+import { applyCharacterExportSpec, characterCardName, characterCardPng, characterFileName } from '../card-export.js';
 import { downloadBlob } from '../download.js';
 import { parseMarkdown } from '../parser.js';
 import { substitute } from '../context.js';
@@ -8,12 +8,13 @@ import { visibleInlineToolText } from '../inline-tools.js';
 import { scanInlineTags } from '../inline-parser.js';
 import { previewInlineExecution } from '../inline-materialize.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
+import { characterExportFormats as declaredCharacterExportFormats } from '../extension-core/exports.js';
 import { characterImportFormats } from '../extension-core/imports.js';
 import { anchorItems, characterEditTabs } from '../extension-core/registry.js';
 import { CHARACTER_EDIT_FIELDS, characterFieldChanged as formFieldChanged, characterFormFromCard, characterGreetingFields, characterGreetingsChanged, cloneCharacterGreetings, emptyCharacterForm, greetingChanged as greetingFieldChanged } from '../forms.js';
 import { collectCharacterChanges, revertCharacterChange } from '../character-changes.js';
 import { clearCharacterChatDrafts, clearLastChat } from '../session-prefs.js';
-import { moveItem } from '../primitives.js';
+import { byDeclaredOrder, moveItem } from '../primitives.js';
 import { caretLineTop, renderedClickTarget } from '../greeting-caret.js';
 import { normalizeAvatarCrop, sameAvatarCrop } from '../avatar-crop.js';
 import { greetingImageIds } from '../greetings.js';
@@ -804,19 +805,25 @@ export const charactersMethods = {
     }
   },
   async exportCharacter(format) {
-    if (!this.selectedCharacter || this.characterExporting) return;
+    const character = this.selectedCharacter;
+    if (!character || this.characterExporting) return;
     this.characterExporting = true;
     try {
-      const data = await httpApi.characterExport(this.selectedCharacter.id);
-      const card = data.card;
-      const name = characterCardName(card);
-      if (format === 'json') {
-        const blob = new Blob([`${JSON.stringify(card, null, 2)}\n`], { type: 'application/json' });
-        downloadBlob(blob, characterFileName(name, 'json'));
-      } else {
-        const blob = await characterCardPng(card, this.selectedCharacter.avatarUrl);
-        downloadBlob(blob, characterFileName(name, 'png'));
+      if (format === 'json' || format === 'png') {
+        const data = await httpApi.characterExport(character.id);
+        const card = applyCharacterExportSpec(data.card, this.uiSettings?.cardExportSpec);
+        const name = characterCardName(card);
+        if (format === 'json') {
+          const blob = new Blob([`${JSON.stringify(card, null, 2)}\n`], { type: 'application/json' });
+          downloadBlob(blob, characterFileName(name, 'json'));
+        } else {
+          const blob = await characterCardPng(card, character.avatarUrl);
+          downloadBlob(blob, characterFileName(name, 'png'));
+        }
+        return;
       }
+      const file = await httpApi.characterExportFormat(character.id, format);
+      downloadBlob(file.blob, file.filename || characterFileName(character.name, format));
     } catch (error) {
       this.showError(error.message, 'Export failed');
     } finally {
@@ -1178,6 +1185,9 @@ export const charactersMethods = {
 };
 
 export const charactersComputed = {
+  characterExportFormats() {
+    return declaredCharacterExportFormats.slice().sort(byDeclaredOrder);
+  },
   characterImportAccept() {
     const values = ['image/png', 'application/json', '.png', '.json'];
     for (const format of characterImportFormats) {

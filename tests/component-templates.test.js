@@ -68,7 +68,7 @@ const settingsView = await readFile(new URL('../public/views/settings.html', imp
 const messagesView = await readFile(new URL('../public/views/chat/messages.html', import.meta.url), 'utf8');
 const greetingsView = await readFile(new URL('../public/views/character/greetings.html', import.meta.url), 'utf8');
 const settingsPanelViews = await Promise.all(
-  ['interface', 'fonts', 'chat', 'chats', 'buttons', 'shortcuts', 'characters', 'card-import', 'toast', 'context', 'tools', 'routing'].map(
+  ['interface', 'fonts', 'chat', 'chats', 'buttons', 'shortcuts', 'characters', 'card-import', 'card-export', 'toast', 'context', 'tools', 'routing'].map(
     name => readFile(new URL(`../public/views/settings/${name}.html`, import.meta.url), 'utf8')
   )
 );

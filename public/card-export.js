@@ -127,6 +127,20 @@ async function portraitPng(card, avatarUrl) {
   return new Uint8Array(await blob.arrayBuffer());
 }
 
+export function applyCharacterExportSpec(card, setting) {
+  if (!card || typeof card !== 'object' || Array.isArray(card)) return card;
+  if (setting !== 'ccv2' && setting !== 'ccv3') return card;
+  const spec = setting === 'ccv3' ? 'chara_card_v3' : 'chara_card_v2';
+  const version = setting === 'ccv3' ? '3.0' : '2.0';
+  if (card.data && typeof card.data === 'object' && !Array.isArray(card.data)) {
+    return { ...card, spec, spec_version: version };
+  }
+  const data = { ...card };
+  delete data.spec;
+  delete data.spec_version;
+  return { spec, spec_version: version, data };
+}
+
 export async function characterCardPng(card, avatarUrl) {
   const png = await portraitPng(card, avatarUrl);
   const signature = png.subarray(0, PNG_SIGNATURE.length);

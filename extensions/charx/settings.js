@@ -4,7 +4,10 @@ export const DEFAULT_CHARX_SETTINGS = Object.freeze({
   unusedMedia: 'keep',
   maxAssets: 5000,
   maxTotalMb: 512,
-  rewriteRisuTags: true
+  rewriteRisuTags: true,
+  greetingImages: 'inline',
+  risuImageTags: 'markdown',
+  archiveLayout: 'zip'
 });
 
 function boundedInteger(value, fallback, min, max) {
@@ -21,11 +24,14 @@ export function normalizeCharxSettings(value) {
     unusedMedia: source.unusedMedia === 'discard' ? 'discard' : 'keep',
     maxAssets: boundedInteger(source.maxAssets, DEFAULT_CHARX_SETTINGS.maxAssets, 1, 20000),
     maxTotalMb: boundedInteger(source.maxTotalMb, DEFAULT_CHARX_SETTINGS.maxTotalMb, 1, 2048),
-    rewriteRisuTags: source.rewriteRisuTags !== false
+    rewriteRisuTags: source.rewriteRisuTags !== false,
+    greetingImages: source.greetingImages === 'strip' ? 'strip' : 'inline',
+    risuImageTags: source.risuImageTags === 'risu' ? 'risu' : 'markdown',
+    archiveLayout: source.archiveLayout === 'prefixed' ? 'prefixed' : 'zip'
   };
 }
 
-export const CHARX_SETTING_FIELDS = Object.freeze([
+export const CHARX_IMPORT_SETTING_FIELDS = Object.freeze([
   {
     path: 'maxArchiveMb',
     type: 'integer',
@@ -99,4 +105,53 @@ export const CHARX_SETTING_FIELDS = Object.freeze([
       { id: false, label: 'Keep', description: 'Leave the original Risu image tags unchanged in greetings.' }
     ]
   }
+]);
+
+export const CHARX_EXPORT_SETTING_FIELDS = Object.freeze([
+  {
+    path: 'greetingImages',
+    type: 'enum',
+    control: 'segmented',
+    label: 'Greeting images',
+    default: DEFAULT_CHARX_SETTINGS.greetingImages,
+    description: 'How greeting images are bundled when exporting .charx cards.',
+    hint: 'Inline bundles greeting images, adds links at the end of greetings that do not reference them yet, and stores their flags in Little Tavern card metadata. Strip leaves greeting images and their links out.',
+    keywords: 'card export charx risu greeting images inline strip media assets',
+    options: [
+      { id: 'inline', label: 'Inline', description: 'Bundle greeting images and add links to greetings that do not reference them yet.' },
+      { id: 'strip', label: 'Strip', description: 'Leave greeting images and their inline references out of exported cards.' }
+    ]
+  },
+  {
+    path: 'risuImageTags',
+    type: 'enum',
+    control: 'segmented',
+    label: 'Risu image tags',
+    default: DEFAULT_CHARX_SETTINGS.risuImageTags,
+    description: 'How exported .charx greetings reference bundled images.',
+    keywords: 'card export charx risu image tags convert markdown greeting',
+    options: [
+      { id: 'markdown', label: 'Keep markdown links', description: 'Keep bundled asset references as markdown image links in greetings.' },
+      { id: 'risu', label: 'Convert to Risu tags', description: 'Rewrite matching markdown image links in greetings to Risu image tags.' }
+    ]
+  },
+  {
+    path: 'archiveLayout',
+    type: 'enum',
+    control: 'segmented',
+    label: 'Archive layout',
+    default: DEFAULT_CHARX_SETTINGS.archiveLayout,
+    description: 'How the exported .charx archive container is structured.',
+    hint: 'An avatar-prefixed archive writes the avatar image before the ZIP data so the file also works as an image preview. It falls back to a standard ZIP when there is no avatar.',
+    keywords: 'card export charx archive layout zip avatar prefix image jpeg risu',
+    options: [
+      { id: 'zip', label: 'Standard ZIP', description: 'Write a normal ZIP archive starting with card.json.' },
+      { id: 'prefixed', label: 'Avatar-prefixed ZIP', description: 'Write the avatar image before the ZIP data.' }
+    ]
+  }
+]);
+
+export const CHARX_SETTING_FIELDS = Object.freeze([
+  ...CHARX_IMPORT_SETTING_FIELDS,
+  ...CHARX_EXPORT_SETTING_FIELDS
 ]);

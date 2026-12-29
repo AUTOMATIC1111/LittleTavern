@@ -2,7 +2,7 @@ import { CardImportError } from '../../lib/card-import.js';
 import { detectImageType } from '../../lib/image-utils.js';
 import { isPlainObject } from '../../lib/objects.js';
 import { openZipArchive } from '../../lib/zip.js';
-import { formatAssetImageMarkdown } from '../../public/asset-uri.js';
+import { formatAssetImageMarkdown, isCanonicalAssetUri } from '../../public/asset-uri.js';
 
 const EMBEDED_PREFIX = 'embeded://';
 const MAX_CARD_BYTES = 32 * 1024 * 1024;
@@ -340,6 +340,51 @@ export function rewriteStaticRisuImages(card, savedAssets) {
     data.alternate_greetings = data.alternate_greetings.map(item => typeof item === 'string' ? rewrite(item) : item);
   }
   return output;
+}
+
+export function applyCharxAssetProperties(card, savedAssets) {
+  if (!isPlainObject(card)) return card;
+  const data = isPlainObject(card.data) ? card.data : card;
+  const extensions = isPlainObject(data.extensions) ? data.extensions : null;
+  const tavern = isPlainObject(extensions?.little_tavern) ? extensions.little_tavern : null;
+  const properties = isPlainObject(tavern?.asset_properties) ? tavern.asset_properties : null;
+  if (!properties) return card;
+
+  const staged = new Map();
+  for (const asset of Array.isArray(savedAssets) ? savedAssets : []) {
+    if (!isPlainObject(asset) || typeof asset.uri !== 'string' || !asset.uri || !asset.id || !asset.path) continue;
+    staged.set(asset.uri, asset);
+  }
+  const greetingCount = 1 + (Array.isArray(data.alternate_greetings) ? data.alternate_greetings.length : 0);
+  const lists = Array.from({ length: greetingCount }, () => []);
+  for (const [uri, rawProperties] of Object.entries(properties)) {
+    if (!isCanonicalAssetUri(uri) || !isPlainObject(rawProperties)) continue;
+    const asset = staged.get(uri);
+    if (!asset) continue;
+    const greeting = rawProperties.greeting;
+    if (!Number.isInteger(greeting) || greeting < 0 || greeting >= greetingCount) continue;
+    if (lists[greeting].some(item => item.assetUri === uri)) continue;
+    const record = {
+      id: asset.id,
+      path: asset.path,
+      mime: asset.mime || 'image/png',
+      assetUri: uri
+    };
+    if (typeof rawProperties.modelVisible === 'boolean') record.modelVisible = rawProperties.modelVisible;
+    if (typeof rawProperties.fullsize === 'boolean') record.fullsize = rawProperties.fullsize;
+    lists[greeting].push(record);
+  }
+
+  const nextData = isPlainObject(card.data) ? { ...card.data } : { ...card };
+  const nextExtensions = isPlainObject(nextData.extensions) ? { ...nextData.extensions } : {};
+  const nextTavern = isPlainObject(nextExtensions.little_tavern) ? { ...nextExtensions.little_tavern } : {};
+  delete nextTavern.asset_properties;
+  if (lists.some(list => list.length > 0)) nextTavern.greeting_images = lists;
+  if (Object.keys(nextTavern).length) nextExtensions.little_tavern = nextTavern;
+  else delete nextExtensions.little_tavern;
+  if (Object.keys(nextExtensions).length) nextData.extensions = nextExtensions;
+  else delete nextData.extensions;
+  return isPlainObject(card.data) ? { ...card, data: nextData } : nextData;
 }
 
 export function referencedCharxAssetUris(card, assets) {

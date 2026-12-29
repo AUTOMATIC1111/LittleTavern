@@ -360,6 +360,7 @@ export const appOptions = {
         { id: 'shortcuts', group: 'main', label: 'Shortcuts', keywords: 'shortcuts keyboard keys keybindings bindings hotkeys rebind record combination' },
         { id: 'characters', group: 'main', label: 'Characters', keywords: 'characters character list page size paging per page notes html preview render' },
         { id: 'card-import', group: 'main', label: 'Card import', keywords: 'card cards import archive media image images assets unused discard keep limits max size count' },
+        { id: 'card-export', group: 'main', label: 'Card export', keywords: 'card cards export spec version v2 v3 ccv2 ccv3 character png json charx archive greeting images inline strip risu tags avatar prefix zip' },
         { id: 'context', group: 'main', label: 'Context', keywords: 'context merge system role sections prompt builder lorebook lorebooks cache protection disruptive positioning depth insertion reasoning send back tokens' },
         { id: 'tools', group: 'main', label: 'Tools', keywords: 'tools tool calling function calls inline macros fallbacks' },
         { id: 'routing', group: 'main', label: 'Model routing', keywords: 'model routing request types connections connection override auxiliary' },
