@@ -8,11 +8,11 @@ import {
   connectorPathData,
   connectorStubGeometry,
   handDrawnRingPath,
-  parseTutorialAnchorSide,
   parseTutorialLineArguments,
   parseTutorialLineSpec,
   selectorFallbacks,
-  tutorialCalloutFromPart
+  tutorialCalloutFromPart,
+  tutorialSidebarAnchorSide
 } from '../line.js';
 import { activeCalloutIndex, findTarget, setup, visibleRect } from '../client.js';
 import { createBrowserEnvironment } from '../../../tests/support/browser-environment.js';
@@ -60,11 +60,15 @@ test('splits comma selectors into ordered fallbacks', () => {
   assert.deepEqual(selectorFallbacks(''), []);
 });
 
-test('parses tutorial anchor sides', () => {
-  assert.equal(parseTutorialAnchorSide({ arguments: JSON.stringify({ side: 'right' }) }), 'right');
-  assert.equal(parseTutorialAnchorSide({ arguments: JSON.stringify({ side: 'left' }) }), 'left');
-  assert.equal(parseTutorialAnchorSide({ arguments: 'right' }), 'left');
-  assert.equal(parseTutorialAnchorSide({ arguments: JSON.stringify({ side: 'other' }) }), 'left');
+test('parses sidebar anchor side from the card extension field', () => {
+  assert.equal(tutorialSidebarAnchorSide({ extensions: { little_tavern: { sidebar_anchor: 'right' } } }), 'right');
+  assert.equal(tutorialSidebarAnchorSide({ extensions: { little_tavern: { sidebar_anchor: 'left' } } }), 'left');
+  assert.equal(tutorialSidebarAnchorSide({ extensions: { little_tavern: { sidebar_anchor: ' LEFT ' } } }), 'left');
+  assert.equal(tutorialSidebarAnchorSide({ extensions: { little_tavern: { sidebar_anchor: 'top' } } }), '');
+  assert.equal(tutorialSidebarAnchorSide({ extensions: { little_tavern: {} } }), '');
+  assert.equal(tutorialSidebarAnchorSide({ extensions: {} }), '');
+  assert.equal(tutorialSidebarAnchorSide({}), '');
+  assert.equal(tutorialSidebarAnchorSide(null), '');
 });
 
 test('builds underline geometry without a target', () => {
@@ -252,20 +256,14 @@ test('registers tutorial tools as core inline tools that never reach prompts', (
   });
   assert.equal(typeof dispose, 'function');
   const tool = tools.find(item => item.name === 'tutorial-line');
-  const anchor = tools.find(item => item.name === 'tutorial-anchor');
   assert.ok(tool);
-  assert.ok(anchor);
+  assert.equal(tools.some(item => item.name === 'tutorial-anchor'), false);
   assert.equal(tool.inline, true);
   assert.equal(tool.inlineDisplay, true);
   assert.equal(tool.core, true);
   assert.equal(tool.stripFromDisplay, true);
   assert.equal(tool.stripFromHistory, true);
   assert.equal(typeof tool.component, 'object');
-  assert.equal(anchor.inline, true);
-  assert.equal(anchor.inlineDisplay, undefined);
-  assert.equal(anchor.core, true);
-  assert.equal(anchor.stripFromDisplay, true);
-  assert.equal(anchor.stripFromHistory, true);
   assert.deepEqual(tool.preview({ spec: '.send -> send' }), { content: '', display: '', data: {} });
   assert.deepEqual(tool.execute({ spec: '.send -> send' }), { content: '', display: '', data: {} });
 });
@@ -297,15 +295,16 @@ test('materializes tutorial pages with callouts and end chat blocking', async ()
   }
 });
 
-test('anchors a marked tutorial message beside another tab and flips sides', async () => {
+test('anchors the single tutorial message beside another tab and flips sides', async () => {
   const harness = createAppHarness({ environment: createBrowserEnvironment(), mount: false });
   const app = prepareChat(harness);
+  app.characterCard = { ...app.characterCard, extensions: { little_tavern: { sidebar_anchor: 'left' } } };
   const extensions = await setupExtensions(harness, [
     { id: 'tutorial-wisp' },
     { id: 'tool-endchat' }
   ]);
   try {
-    const page = 'Setup <tutorial-anchor>left</tutorial-anchor> click <tutorial-line>.composer -> send</tutorial-line>.<end_chat>Done.</end_chat>';
+    const page = 'Setup click <tutorial-line>.composer -> send</tutorial-line>.<end_chat>Done.</end_chat>';
     app.messages = [
       createCanonicalGreetingMessage('Tutorial Wisp', [page], { id: 'tutorial-wisp', name: 'Tutorial Wisp' }, {
         inlineTools: app.inlineTools
@@ -405,25 +404,29 @@ test('validates sidebar anchor api arguments', async () => {
   }
 });
 
-test('only anchors the latest message and clears stale anchors when messages change', async () => {
+test('anchors only when the chat has exactly one message and the card opts in', async () => {
   const harness = createAppHarness({ environment: createBrowserEnvironment(), mount: false });
   const app = prepareChat(harness);
+  app.characterCard = { ...app.characterCard, extensions: { little_tavern: { sidebar_anchor: 'left' } } };
   const extensions = await setupExtensions(harness, [
     { id: 'tutorial-wisp' },
     { id: 'tool-endchat' }
   ]);
   try {
-    const anchored = createCanonicalGreetingMessage('Tutorial Wisp', [
-      'Keep <tutorial-anchor>left</tutorial-anchor> visible.'
+    const tutorial = createCanonicalGreetingMessage('Tutorial Wisp', [
+      'Keep the tutorial visible.'
     ], { id: 'tutorial-wisp', name: 'Tutorial Wisp' }, { inlineTools: app.inlineTools });
     const plain = createCanonicalGreetingMessage('Tutorial Wisp', ['Just a message.'], { id: 'tutorial-wisp', name: 'Tutorial Wisp' }, { inlineTools: app.inlineTools });
-    app.messages = [anchored, plain];
+    app.messages = [tutorial, plain];
     app.activeTab = 'connections';
     extensions.byId('tutorial-wisp').api.events.emit('tabChanged', { tab: 'connections', previousTab: 'chat' });
     assert.equal(app.sidebarAnchor, null);
-    app.messages = [plain, anchored];
+    app.messages = [tutorial];
     extensions.byId('tutorial-wisp').api.events.emit('messagesChanged', { source: 'test', messages: app.messages, chat: app.chatInfo() });
     assert.ok(app.sidebarAnchor);
+    app.characterCard = { ...app.characterCard, extensions: {} };
+    extensions.byId('tutorial-wisp').api.events.emit('messagesChanged', { source: 'test', messages: app.messages, chat: app.chatInfo() });
+    assert.equal(app.sidebarAnchor, null);
   } finally {
     await extensions.close();
     await harness.dispose();
@@ -459,6 +462,7 @@ test('uses core inline display rows for tutorial lines without a custom body ren
 test('anchor panel filters other inline tools and keeps tutorial lines', async () => {
   const harness = createAppHarness({ environment: createBrowserEnvironment(), mount: false });
   const app = prepareChat(harness);
+  app.characterCard = { ...app.characterCard, extensions: { little_tavern: { sidebar_anchor: 'left' } } };
   const extensions = await setupExtensions(harness, [
     { id: 'tutorial-wisp' },
     { id: 'tool-endchat' }
@@ -466,7 +470,7 @@ test('anchor panel filters other inline tools and keeps tutorial lines', async (
   try {
     app.messages = [
       createCanonicalGreetingMessage('Tutorial Wisp', [
-        'Keep <tutorial-anchor>left</tutorial-anchor> click <tutorial-line>.composer -> send</tutorial-line>.<end_chat>Done.</end_chat>'
+        'Keep click <tutorial-line>.composer -> send</tutorial-line>.<end_chat>Done.</end_chat>'
       ], { id: 'tutorial-wisp', name: 'Tutorial Wisp' }, { inlineTools: app.inlineTools })
     ];
     app.activeTab = 'connections';
@@ -479,7 +483,72 @@ test('anchor panel filters other inline tools and keeps tutorial lines', async (
     const items = anchor.component.computed.items.call(panel);
     assert.ok(items.some(item => item.part?.name === 'tutorial-line'));
     assert.equal(items.some(item => item.part?.name === 'end_chat'), false);
-    assert.equal(items.some(item => item.part?.name === 'tutorial-anchor'), false);
+  } finally {
+    await extensions.close();
+    await harness.dispose();
+  }
+});
+
+test('steps tutorial swipes from the anchor panel even in a draft chat', async () => {
+  const harness = createAppHarness({ environment: createBrowserEnvironment(), mount: false });
+  const app = prepareChat(harness);
+  app.characterCard = { ...app.characterCard, extensions: { little_tavern: { sidebar_anchor: 'left' } } };
+  app.selectedChat = { ...app.selectedChat, draft: true };
+  const extensions = await setupExtensions(harness, [
+    { id: 'tutorial-wisp' },
+    { id: 'tool-endchat' }
+  ]);
+  try {
+    app.messages = [
+      createCanonicalGreetingMessage('Tutorial Wisp', [
+        'First <tutorial-line>.composer -> send</tutorial-line>.<end_chat>One.</end_chat>',
+        'Second <tutorial-line>.composer -> send</tutorial-line>.<end_chat>Two.</end_chat>',
+        'Third <tutorial-line>.composer -> send</tutorial-line>.<end_chat>Three.</end_chat>'
+      ], { id: 'tutorial-wisp', name: 'Tutorial Wisp' }, { inlineTools: app.inlineTools })
+    ];
+    app.activeTab = 'connections';
+    extensions.byId('tutorial-wisp').api.events.emit('tabChanged', { tab: 'connections', previousTab: 'chat' });
+    const component = app.sidebarAnchor.component;
+    assert.match(component.template, /label="Previous swipe"/);
+    assert.match(component.template, /label="Next swipe"/);
+    assert.match(component.template, /:class="\{ 'swipe-nav': hasSwipes \}"/);
+    assert.match(component.template, /tutorial-anchor-swipe-prev swipe-prev/);
+    assert.match(component.template, /tutorial-anchor-swipe swipe-next/);
+    const makePanel = () => {
+      const panel = {
+        ...component,
+        $root: app,
+        message: app.sidebarAnchor.props.message,
+        index: app.sidebarAnchor.props.index,
+        swipePending: false
+      };
+      for (const [key, read] of Object.entries(component.computed)) {
+        Object.defineProperty(panel, key, { get: () => read.call(panel), configurable: true });
+      }
+      return panel;
+    };
+    let panel = makePanel();
+    assert.equal(panel.hasSwipes, true);
+    assert.equal(panel.activeSwipeIndex, 0);
+    assert.equal(panel.canPreviousSwipe, false);
+    assert.equal(panel.canNextSwipe, true);
+    assert.equal(panel.swipesDisabled, false);
+    await component.methods.stepSwipe.call(panel, 1);
+    assert.equal(app.messages[0].activeSwipeId, 'sw_greeting_2');
+    assert.equal(app.sidebarAnchor.props.message.activeSwipeId, 'sw_greeting_2');
+    panel = makePanel();
+    assert.equal(panel.activeSwipeIndex, 1);
+    assert.equal(panel.canPreviousSwipe, true);
+    assert.equal(panel.canNextSwipe, true);
+    await component.methods.stepSwipe.call(panel, 1);
+    panel = makePanel();
+    assert.equal(panel.activeSwipeIndex, 2);
+    assert.equal(panel.canNextSwipe, false);
+    await component.methods.stepSwipe.call(panel, 1);
+    assert.equal(app.messages[0].activeSwipeId, 'sw_greeting_3');
+    await component.methods.stepSwipe.call(panel, -1);
+    panel = makePanel();
+    assert.equal(panel.activeSwipeIndex, 1);
   } finally {
     await extensions.close();
     await harness.dispose();

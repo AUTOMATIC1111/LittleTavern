@@ -1,16 +1,14 @@
-import { messageRenderParts } from '@tavern/message-view';
+import { activeSwipeIndex, messageRenderParts } from '@tavern/message-view';
 import {
   buildTutorialCalloutGeometry,
   calloutMarkup,
-  parseTutorialAnchorSide,
   selectorFallbacks,
-  tutorialCalloutFromPart
+  tutorialCalloutFromPart,
+  tutorialSidebarAnchorSide
 } from './line.js';
 
 const TOOL_ID = 'tutorial-line';
 const TOOL_NAME = 'tutorial-line';
-const ANCHOR_TOOL_ID = 'tutorial-anchor';
-const ANCHOR_TOOL_NAME = 'tutorial-anchor';
 const ANCHOR_PANEL_ID = 'tutorial-wisp.anchor';
 const OVERLAY_CLASS = 'tutorial-wisp-overlay';
 const OVERLAY_SVG_CLASS = 'tutorial-wisp-overlay-svg';
@@ -572,11 +570,12 @@ export function setup(api) {
 
   function currentMessageAnchor() {
     const messages = api.messages.get();
-    const message = messages[messages.length - 1];
+    if (messages.length !== 1) return null;
+    const message = messages[0];
     if (!message) return null;
-    const part = (messageRenderParts(message) || []).find(item => item?.type === 'tool' && item.name === ANCHOR_TOOL_NAME);
-    if (!part) return null;
-    return { message, side: parseTutorialAnchorSide(part), index: messages.length - 1 };
+    const side = tutorialSidebarAnchorSide(api.chat.character());
+    if (!side) return null;
+    return { message, side, index: 0 };
   }
 
   const TutorialAnchorPanel = {
@@ -586,6 +585,9 @@ export function setup(api) {
       characterName: { type: String, default: '' },
       index: { type: Number, default: 0 },
       characterAvatarUrl: { type: String, default: null }
+    },
+    data() {
+      return { swipePending: false };
     },
     computed: {
       items() {
@@ -601,25 +603,77 @@ export function setup(api) {
       initial() {
         const name = String(this.characterName || '?').trim();
         return name.charAt(0).toUpperCase() || '?';
+      },
+      swipes() {
+        return Array.isArray(this.message?.swipes) ? this.message.swipes : [];
+      },
+      hasSwipes() {
+        return this.swipes.length > 1;
+      },
+      activeSwipeIndex() {
+        return activeSwipeIndex(this.message);
+      },
+      canPreviousSwipe() {
+        return this.hasSwipes && this.activeSwipeIndex > 0;
+      },
+      canNextSwipe() {
+        return this.hasSwipes && this.activeSwipeIndex < this.swipes.length - 1;
+      },
+      swipesDisabled() {
+        const app = this.$root;
+        return Boolean(this.swipePending || app?.isGenerating || app?.chatConflict);
       }
     },
     methods: {
       closePanel() {
         closeAnchorPanel();
+      },
+      async stepSwipe(direction) {
+        if (this.swipesDisabled || !this.hasSwipes) return;
+        const next = this.activeSwipeIndex + direction;
+        if (next < 0 || next >= this.swipes.length) return;
+        this.swipePending = true;
+        try {
+          await api.messages.selectSwipe(this.index, next);
+          syncAnchor();
+        } catch (error) {
+          api.ui.toast.error(error?.message || 'Could not change swipe', 'Tutorial');
+        } finally {
+          this.swipePending = false;
+        }
       }
     },
     template: `
       <div class="tutorial-anchor-panel">
         <article class="tutorial-anchor-frame">
-          <icon-button icon="icon-close" label="Close" class="tutorial-anchor-close" @click="closePanel"></icon-button>
           <div class="tutorial-anchor-content">
-            <h2 class="tutorial-anchor-name">{{ characterName }}</h2>
+            <div class="tutorial-anchor-header" :class="{ 'swipe-nav': hasSwipes }">
+              <icon-button
+                v-if="hasSwipes"
+                icon="icon-chevron"
+                label="Previous swipe"
+                class="is-sm tutorial-anchor-swipe tutorial-anchor-swipe-prev swipe-prev"
+                :disabled="swipesDisabled || !canPreviousSwipe"
+                @click="stepSwipe(-1)"
+              ></icon-button>
+              <h2 class="tutorial-anchor-name">{{ characterName }}</h2>
+              <icon-button
+                v-if="hasSwipes"
+                icon="icon-chevron"
+                label="Next swipe"
+                class="is-sm tutorial-anchor-swipe swipe-next"
+                :disabled="swipesDisabled || !canNextSwipe"
+                @click="stepSwipe(1)"
+              ></icon-button>
+              <icon-button icon="icon-close" label="Close" class="is-sm tutorial-anchor-close" @click="closePanel"></icon-button>
+            </div>
             <inline-tool-body :items="items" :message="message" :index="index"></inline-tool-body>
           </div>
           <div class="tutorial-anchor-portrait">
             <img v-if="characterAvatarUrl" :src="characterAvatarUrl" :alt="characterName">
             <span v-else class="tutorial-anchor-portrait-initial">{{ initial }}</span>
           </div>
+          <div class="tutorial-anchor-ornaments" aria-hidden="true"></div>
         </article>
       </div>
     `
@@ -686,35 +740,6 @@ export function setup(api) {
         additionalProperties: false
       },
       component: TutorialLineCallout,
-      preview() {
-        return tutorialLineResult();
-      },
-      execute() {
-        return tutorialLineResult();
-      }
-    }),
-    api.tools.register({
-      id: ANCHOR_TOOL_ID,
-      name: ANCHOR_TOOL_NAME,
-      inline: true,
-      core: true,
-      stripFromDisplay: true,
-      stripFromHistory: true,
-      description: 'Marks a tutorial message to stay visible beside another tab.',
-      summary: 'Anchor a tutorial message to a sidebar beside another tab.',
-      inlineExample: '<tutorial-anchor>left</tutorial-anchor>',
-      parameters: {
-        type: 'object',
-        properties: {
-          side: {
-            type: 'string',
-            enum: ['left', 'right'],
-            description: 'Initial sidebar side for the anchored message.'
-          }
-        },
-        required: ['side'],
-        additionalProperties: false
-      },
       preview() {
         return tutorialLineResult();
       },

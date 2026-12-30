@@ -107,10 +107,13 @@ export function tutorialCalloutFromPart(part) {
   return parseTutorialLineArguments(parsedToolArguments(part));
 }
 
-export function parseTutorialAnchorSide(part) {
-  const args = parsedToolArguments(part);
-  const side = typeof args?.side === 'string' ? args.side.trim().toLowerCase() : '';
-  return side === 'right' ? 'right' : 'left';
+export function tutorialSidebarAnchorSide(card) {
+  const extensions = card?.extensions;
+  if (!extensions || typeof extensions !== 'object' || Array.isArray(extensions)) return '';
+  const tavern = extensions.little_tavern;
+  if (!tavern || typeof tavern !== 'object' || Array.isArray(tavern)) return '';
+  const side = typeof tavern.sidebar_anchor === 'string' ? tavern.sidebar_anchor.trim().toLowerCase() : '';
+  return side === 'left' || side === 'right' ? side : '';
 }
 
 const MIN_TILT = Math.PI / 6;
