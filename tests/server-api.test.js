@@ -192,6 +192,30 @@ test('serves the assembled index without view include markers', async () => {
   });
 });
 
+test('preloads only client extensions enabled for the signed-in user', async () => {
+  await withServer(async server => {
+    const guest = await api(server, '/');
+    assert.equal(guest.status, 200);
+    assert.match(guest.text, /\/extensions\/strudel\/client\.js\?v=/);
+    assert.doesNotMatch(guest.text, /\/extensions\/autosuggest\/client\.js\?v=/);
+
+    const created = await api(server, '/api/users', { method: 'POST', body: { name: 'Preloads' } });
+    assert.equal(created.status, 201);
+    const disabled = await api(server, '/api/extensions/strudel', {
+      method: 'PUT',
+      cookie: created.cookie,
+      body: { enabled: false }
+    });
+    assert.equal(disabled.status, 200);
+
+    const signedIn = await api(server, '/', { cookie: created.cookie });
+    assert.equal(signedIn.status, 200);
+    assert.doesNotMatch(signedIn.text, /\/extensions\/strudel\/client\.js\?v=/);
+    assert.match(signedIn.text, /\/extensions\/notes\/client\.js\?v=/);
+    assert.notEqual(signedIn.etag, guest.etag);
+  });
+});
+
 test('serves HEAD without a body and without compressing', async () => {
   await withServer(async server => {
     const response = await fetch(`${server.url}/app.js`, {

@@ -49,6 +49,7 @@ test('serveIndex serves the versioned stylesheet link with a matching etag', asy
   const html = response.body.toString('utf8');
   assert.match(html, /href="\/styles\/style\.css\?v=[A-Za-z0-9_-]{10}"/);
   assert.match(response.headers.ETag, /^W\/"/);
+  assert.equal(response.headers.Vary, 'Cookie, Accept-Encoding');
 
   const cachedRequest = { method: 'GET', headers: { 'if-none-match': response.headers.ETag } };
   const cachedResponse = responseRecorder(cachedRequest);
