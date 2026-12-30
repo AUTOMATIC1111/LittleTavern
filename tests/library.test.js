@@ -177,6 +177,40 @@ test('uses canonical message createdAt for the last message date', async () => {
   assert.equal(listed.find(character => character.id === 'Canonical').lastMessageAt, Date.parse('2037-02-03T04:05:06.000Z'));
 });
 
+test('refreshes the cached last message date after an in-place chat append', async () => {
+  await writeFile('characters/Append Target/card.json', JSON.stringify({ data: { name: 'Append Target' } }));
+  await writeFile('characters/Append Rival/card.json', JSON.stringify({ data: { name: 'Append Rival' } }));
+  const firstMessage = textMessageFixture('Early.', { createdAt: '2038-01-01T00:00:00.000Z', speaker: { name: 'Append Target' } });
+  const rivalMessage = textMessageFixture('Middle.', { createdAt: '2038-03-01T00:00:00.000Z', speaker: { name: 'Append Rival' } });
+  const targetHeader = { chat_metadata: {}, user_name: 'Traveler', character_name: 'Append Target' };
+  const rivalHeader = { chat_metadata: {}, user_name: 'Traveler', character_name: 'Append Rival' };
+  const first = await saveChat(user, 'Append Target', 'thread', {
+    header: targetHeader,
+    messages: [firstMessage]
+  }, { expectedRevision: null, backupThrottleMs: 0 });
+  await saveChat(user, 'Append Rival', 'thread', {
+    header: rivalHeader,
+    messages: [rivalMessage]
+  }, { expectedRevision: null, backupThrottleMs: 0 });
+
+  let sorted = await characters.queryCharacters(user, { query: 'Append', sort: 'last-message-desc', pageSize: 200 });
+  assert.deepEqual(sorted.characters.map(character => character.id), ['Append Rival', 'Append Target']);
+
+  const second = await saveChat(user, 'Append Target', 'thread', {
+    header: targetHeader,
+    messages: [
+      firstMessage,
+      textMessageFixture('Later.', { createdAt: '2038-06-01T00:00:00.000Z', speaker: { name: 'Append Target' } })
+    ]
+  }, { expectedRevision: first.revision, backupThrottleMs: 0 });
+  assert.equal(second.appended, true);
+
+  const listed = (await characters.listCharacters(user)).find(character => character.id === 'Append Target');
+  assert.equal(listed.lastMessageAt, Date.parse('2038-06-01T00:00:00.000Z'));
+  sorted = await characters.queryCharacters(user, { query: 'Append', sort: 'last-message-desc', pageSize: 200 });
+  assert.deepEqual(sorted.characters.map(character => character.id), ['Append Target', 'Append Rival']);
+});
+
 test('lists chats with message metadata and unreadable files', async () => {
   const first = await saveChat(user, 'Seraphina', 'evening', {
     messages: [

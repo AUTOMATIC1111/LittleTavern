@@ -16,7 +16,7 @@ net.test.js: resettable timeout signals, upstream error metadata extraction, and
 providers-text.test.js: text provider template rendering, completions request shape, tool stripping, token counting, vision reporting, continuation rendering, reasoning and text prefill prompt opening, markerless reasoning discard to normal response, rendered reasoning marker detection, and probe-derived template tests
 reasoning-stream.test.js: chunk-safe reasoning marker splitting, partial marker holdback, start-only and end-only modes, and event stream flushing tests
 backends.test.js: backend discovery, tool support and prefill capability on chat and text backends, enablement, model listing, connection testing, OpenRouter routing and signed reasoning replay, and llama.cpp token counting tests
-library.test.js: character, chat, card import, Seraphina starter card archive, author note, export, avatar, and canonical last message timestamp tests
+library.test.js: character, chat, card import, Seraphina starter card archive, author note, export, avatar, and canonical or in-place-appended last message timestamp tests
 avatar-resize.test.js: avatar resize limits, orientation, format, metadata, resized dimensions, and fallback tests
 card-import.test.js: PNG and JSON card parsing and depth prompt tests
 card-export.test.js: character export spec application for nested and flat cards without source mutation tests
