@@ -510,6 +510,165 @@ function createLorebookPlanner(groups, run, allowDisruptive) {
   return { insertPosition, insertField, flushDeferred, insertDepth, pushRemaining };
 }
 
+function pushInlineDefinitions(context) {
+  const { state, rendered, segments, run, inlineDefinitions, inlineTools, hasMacrosBlock, functionTools } = context;
+  if (state.definitionsPlaced) return;
+  state.definitionsPlaced = true;
+  for (const definition of inlineDefinitions) {
+    const text = run.resolve(typeof definition?.text === 'string' ? definition.text : '');
+    if (!text.trim()) continue;
+    const role = MERGE_ROLES.has(definition?.role) ? definition.role : 'system';
+    pushRendered(rendered, { role, content: text }, true);
+    segments.push({ category: 'extension', text });
+  }
+  if (!hasMacrosBlock) {
+    const text = run.resolve(generateInlineToolDefinitions(inlineTools, { functionTools }));
+    if (text.trim()) {
+      pushRendered(rendered, { role: 'system', content: text }, true);
+      segments.push({ category: 'extension', text });
+    }
+  }
+}
+
+function placeMacroBlock(block, context) {
+  const { rendered, segments, name, userName, run, inlineTools, functionTools } = context;
+  const text = generateInlineToolDefinitions(inlineTools, {
+    functionTools,
+    macroDefinitions: {
+      before: typeof block.before === 'string' ? block.before : DEFAULT_MACRO_DEFINITIONS_MESSAGE.before,
+      after: typeof block.after === 'string' ? block.after : DEFAULT_MACRO_DEFINITIONS_MESSAGE.after
+    },
+    macroMessage: {
+      before: typeof block.itemBefore === 'string' ? block.itemBefore : DEFAULT_MACRO_MESSAGE.before,
+      after: typeof block.itemAfter === 'string' ? block.itemAfter : DEFAULT_MACRO_MESSAGE.after
+    }
+  });
+  const content = substitute(text, name, userName, run);
+  if (!content.trim()) return;
+  const role = MERGE_ROLES.has(block.role) ? block.role : 'system';
+  pushRendered(rendered, { role, content }, true);
+  segments.push({ category: 'extension', text: content });
+}
+
+function placeGroupSpeakerBlock(block, context) {
+  const { groupSpeaker, rendered, segments, userName, run } = context;
+  if (!groupSpeaker) return;
+  const content = groupSpeakerText(block.text, groupSpeaker, userName, run);
+  if (!content.trim()) return;
+  pushRendered(rendered, { role: MERGE_ROLES.has(block.role) ? block.role : 'system', content }, true);
+  segments.push({ category: 'group', text: content });
+}
+
+function placeGroupCharactersBlock(block, context) {
+  const { groupInfo, rendered, segments, options, userName, run, enabledCharacterFieldSet, state } = context;
+  if (!groupInfo) return;
+  pushGroupCharacters(rendered, segments, options, userName, run, block, enabledCharacterFieldSet);
+  state.groupDefsPlaced = true;
+}
+
+function placeChatBlock(context) {
+  const {
+    rendered,
+    segments,
+    options,
+    userName,
+    run,
+    groupInfo,
+    hasGroupCharactersBlock,
+    enabledCharacterFieldSet,
+    state,
+    anchors,
+    explicitLorebook,
+    lorebooks,
+    allowDisruptive,
+    history,
+    inputIndex
+  } = context;
+  if (groupInfo && !hasGroupCharactersBlock && !state.groupDefsPlaced) {
+    pushGroupCharacters(rendered, segments, options, userName, run, null, enabledCharacterFieldSet);
+    state.groupDefsPlaced = true;
+  }
+  if (anchors.characterStart === -1 && !explicitLorebook.has('before_char')) {
+    lorebooks.insertPosition(rendered, segments, 'before_char', !allowDisruptive);
+  }
+  if (anchors.characterEnd === -1 && !explicitLorebook.has('after_char')) {
+    lorebooks.insertPosition(rendered, segments, 'after_char', !allowDisruptive);
+  }
+  if (anchors.authorNote === -1) {
+    lorebooks.insertPosition(rendered, segments, '2', !allowDisruptive);
+    lorebooks.insertPosition(rendered, segments, '3', !allowDisruptive);
+  }
+  if (anchors.example === -1) {
+    lorebooks.insertPosition(rendered, segments, '5', !allowDisruptive);
+    lorebooks.insertPosition(rendered, segments, '6', !allowDisruptive);
+  }
+  history.renderHistory(rendered, segments, inputIndex, options.imageUrls);
+  lorebooks.flushDeferred(rendered, segments);
+  lorebooks.insertPosition(rendered, segments, '7', false);
+}
+
+function placeFieldBlock(block, context) {
+  const { lorebooks, rendered, segments, preHistory, layout, character, userName, persona, run, name, groupInfo } = context;
+  const lorebookPosition = LOREBOOK_FIELD_POSITIONS[block.field];
+  if (lorebookPosition) {
+    lorebooks.insertField(rendered, segments, block, lorebookPosition, preHistory);
+    return true;
+  }
+  if (groupInfo && String(block.field).startsWith('character.') && block.field !== 'character.post_history_instructions') {
+    return false;
+  }
+  const raw = block.field === 'persona'
+    ? renderPersonaContent(layout, character, userName, persona, run)
+    : fieldValue(block.field, character, userName, persona, run);
+  if (!raw || !raw.trim()) return true;
+  const content = substitute(block.before + raw + block.after, name, userName, run);
+  if (!content.trim()) return true;
+  pushRendered(rendered, { role: block.role, content }, true);
+  segments.push({ category: fieldCategory(block.field), text: content });
+  return false;
+}
+
+function placeTextBlock(block, context) {
+  const { rendered, segments, name, userName, run } = context;
+  const content = substitute(block.text, name, userName, run);
+  const reasoning = block.kind === 'text' && block.role === 'assistant'
+    ? substitute(String(block.reasoning ?? ''), name, userName, run)
+    : '';
+  if (!content.trim() && !reasoning.trim()) return true;
+  const message = { role: block.role, content };
+  if (reasoning.trim()) message.reasoning_content = reasoning;
+  pushRendered(rendered, message, true);
+  if (reasoning.trim()) segments.push({ category: 'reasoning', text: reasoning });
+  if (content.trim()) segments.push({ category: roleCategory(block.role), text: content });
+  return false;
+}
+
+function insertLorebookBeforeBlock(index, context) {
+  const { explicitLorebook, anchors, lorebooks, rendered, segments, allowDisruptive, preHistory } = context;
+  if (!explicitLorebook.has('before_char') && index === anchors.characterStart) {
+    lorebooks.insertPosition(rendered, segments, 'before_char', !allowDisruptive && preHistory);
+  }
+  if (index === anchors.authorNote) {
+    lorebooks.insertPosition(rendered, segments, '2', !allowDisruptive && preHistory);
+  }
+  if (index === anchors.example) {
+    lorebooks.insertPosition(rendered, segments, '5', !allowDisruptive && preHistory);
+  }
+}
+
+function insertLorebookAfterBlock(index, context) {
+  const { explicitLorebook, anchors, lorebooks, rendered, segments, allowDisruptive, preHistory } = context;
+  if (!explicitLorebook.has('after_char') && index === anchors.characterEnd - 1) {
+    lorebooks.insertPosition(rendered, segments, 'after_char', !allowDisruptive && preHistory);
+  }
+  if (index === anchors.authorNote) {
+    lorebooks.insertPosition(rendered, segments, '3', !allowDisruptive && preHistory);
+  }
+  if (index === anchors.example) {
+    lorebooks.insertPosition(rendered, segments, '6', !allowDisruptive && preHistory);
+  }
+}
+
 function placeLayoutPrompt(character, userName, messages, persona, options, run, history) {
   const layout = normalizeContextDocument(options.layout);
   const merge = normalizeMergeSettings(options.merge);
@@ -542,13 +701,11 @@ function placeLayoutPrompt(character, userName, messages, persona, options, run,
   const groupSpeaker = groupInfo && typeof options.group?.currentSpeaker === 'string'
     ? options.group.currentSpeaker.trim()
     : '';
-  let groupDefsPlaced = false;
   const inlineDefinitions = Array.isArray(options.inlineDefinitions) ? options.inlineDefinitions : [];
   const inlineTools = Array.isArray(options.inlineTools) ? options.inlineTools : [];
   const functionTools = options.functionTools === true;
   const hasDefinitionsField = layout.blocks.some(block => block.kind === 'field' && block.field === INLINE_DEFINITIONS_FIELD_ID);
   const hasMacrosBlock = layout.blocks.some(block => block.kind === MACRO_BLOCK_ID);
-  let definitionsPlaced = false;
   const depthStates = contextDepthStates(layout.blocks);
   const depthItems = [];
   let pendingDepth = null;
@@ -559,153 +716,74 @@ function placeLayoutPrompt(character, userName, messages, persona, options, run,
     if (items.length > 0) depthItems.push({ items, depth: pendingDepth.depth });
     pendingDepth = null;
   };
-
-  const pushInlineDefinitions = () => {
-    if (definitionsPlaced) return;
-    definitionsPlaced = true;
-    for (const definition of inlineDefinitions) {
-      const text = run.resolve(typeof definition?.text === 'string' ? definition.text : '');
-      if (!text.trim()) continue;
-      const role = MERGE_ROLES.has(definition?.role) ? definition.role : 'system';
-      pushRendered(rendered, { role, content: text }, true);
-      segments.push({ category: 'extension', text });
-    }
-    if (!hasMacrosBlock) {
-      const text = run.resolve(generateInlineToolDefinitions(inlineTools, { functionTools }));
-      if (text.trim()) {
-        pushRendered(rendered, { role: 'system', content: text }, true);
-        segments.push({ category: 'extension', text });
-      }
-    }
+  const context = {
+    layout,
+    rendered,
+    segments,
+    name,
+    userName,
+    character,
+    persona,
+    options,
+    run,
+    history,
+    inputIndex,
+    allowDisruptive,
+    lorebooks,
+    anchors,
+    explicitLorebook,
+    groupInfo,
+    enabledCharacterFieldSet,
+    hasGroupCharactersBlock,
+    groupSpeaker,
+    inlineDefinitions,
+    inlineTools,
+    functionTools,
+    hasMacrosBlock,
+    state: { definitionsPlaced: false, groupDefsPlaced: false },
+    preHistory: false
   };
 
-  if (!hasDefinitionsField) pushInlineDefinitions();
+  if (!hasDefinitionsField) pushInlineDefinitions(context);
 
   for (let index = 0; index < layout.blocks.length; index += 1) {
     const block = layout.blocks[index];
     stageDepthItems();
     if (block.enabled === false || block.kind === 'comment') continue;
-    const preHistory = index < chatIndex;
+    context.preHistory = index < chatIndex;
     const depthState = depthStates.get(block);
     pendingDepth = depthState?.enabled ? { start: rendered.length, depth: depthState.depth } : null;
 
     if (block.kind === 'field' && block.field === INLINE_DEFINITIONS_FIELD_ID) {
-      pushInlineDefinitions();
+      pushInlineDefinitions(context);
       continue;
     }
-
     if (block.kind === MACRO_BLOCK_ID) {
-      const text = generateInlineToolDefinitions(inlineTools, {
-        functionTools,
-        macroDefinitions: {
-          before: typeof block.before === 'string' ? block.before : DEFAULT_MACRO_DEFINITIONS_MESSAGE.before,
-          after: typeof block.after === 'string' ? block.after : DEFAULT_MACRO_DEFINITIONS_MESSAGE.after
-        },
-        macroMessage: {
-          before: typeof block.itemBefore === 'string' ? block.itemBefore : DEFAULT_MACRO_MESSAGE.before,
-          after: typeof block.itemAfter === 'string' ? block.itemAfter : DEFAULT_MACRO_MESSAGE.after
-        }
-      });
-      const content = substitute(text, name, userName, run);
-      if (content.trim()) {
-        const role = MERGE_ROLES.has(block.role) ? block.role : 'system';
-        pushRendered(rendered, { role, content }, true);
-        segments.push({ category: 'extension', text: content });
-      }
+      placeMacroBlock(block, context);
       continue;
     }
-
     if (block.kind === GROUP_SPEAKER_BLOCK_ID) {
-      if (groupSpeaker) {
-        const content = groupSpeakerText(block.text, groupSpeaker, userName, run);
-        if (content.trim()) {
-          pushRendered(rendered, { role: MERGE_ROLES.has(block.role) ? block.role : 'system', content }, true);
-          segments.push({ category: 'group', text: content });
-        }
-      }
+      placeGroupSpeakerBlock(block, context);
       continue;
     }
-
     if (block.kind === GROUP_CHARACTERS_BLOCK_ID) {
-      if (groupInfo) {
-        pushGroupCharacters(rendered, segments, options, userName, run, block, enabledCharacterFieldSet);
-        groupDefsPlaced = true;
-      }
+      placeGroupCharactersBlock(block, context);
       continue;
     }
 
-    if (!explicitLorebook.has('before_char') && index === anchors.characterStart) {
-      lorebooks.insertPosition(rendered, segments, 'before_char', !allowDisruptive && preHistory);
-    }
-    if (index === anchors.authorNote) {
-      lorebooks.insertPosition(rendered, segments, '2', !allowDisruptive && preHistory);
-    }
-    if (index === anchors.example) {
-      lorebooks.insertPosition(rendered, segments, '5', !allowDisruptive && preHistory);
-    }
+    insertLorebookBeforeBlock(index, context);
 
     if (block.kind === 'chat') {
-      if (groupInfo && !hasGroupCharactersBlock && !groupDefsPlaced) {
-        pushGroupCharacters(rendered, segments, options, userName, run, null, enabledCharacterFieldSet);
-        groupDefsPlaced = true;
-      }
-      if (anchors.characterStart === -1 && !explicitLorebook.has('before_char')) {
-        lorebooks.insertPosition(rendered, segments, 'before_char', !allowDisruptive);
-      }
-      if (anchors.characterEnd === -1 && !explicitLorebook.has('after_char')) {
-        lorebooks.insertPosition(rendered, segments, 'after_char', !allowDisruptive);
-      }
-      if (anchors.authorNote === -1) {
-        lorebooks.insertPosition(rendered, segments, '2', !allowDisruptive);
-        lorebooks.insertPosition(rendered, segments, '3', !allowDisruptive);
-      }
-      if (anchors.example === -1) {
-        lorebooks.insertPosition(rendered, segments, '5', !allowDisruptive);
-        lorebooks.insertPosition(rendered, segments, '6', !allowDisruptive);
-      }
-      history.renderHistory(rendered, segments, inputIndex, options.imageUrls);
-      lorebooks.flushDeferred(rendered, segments);
-      lorebooks.insertPosition(rendered, segments, '7', false);
+      placeChatBlock(context);
     } else if (block.kind === 'input') {
       history.renderInput(rendered, segments, inputIndex, options.imageUrls);
     } else if (block.kind === 'field') {
-      const lorebookPosition = LOREBOOK_FIELD_POSITIONS[block.field];
-      if (lorebookPosition) {
-        lorebooks.insertField(rendered, segments, block, lorebookPosition, preHistory);
-        continue;
-      }
-      if (!(groupInfo && String(block.field).startsWith('character.') && block.field !== 'character.post_history_instructions')) {
-        const raw = block.field === 'persona'
-          ? renderPersonaContent(layout, character, userName, persona, run)
-          : fieldValue(block.field, character, userName, persona, run);
-        if (!raw || !raw.trim()) continue;
-        const content = substitute(`${block.before}${raw}${block.after}`, name, userName, run);
-        if (!content.trim()) continue;
-        pushRendered(rendered, { role: block.role, content }, true);
-        segments.push({ category: fieldCategory(block.field), text: content });
-      }
-    } else {
-      const content = substitute(block.text, name, userName, run);
-      const reasoning = block.kind === 'text' && block.role === 'assistant'
-        ? substitute(String(block.reasoning ?? ''), name, userName, run)
-        : '';
-      if (!content.trim() && !reasoning.trim()) continue;
-      const message = { role: block.role, content };
-      if (reasoning.trim()) message.reasoning_content = reasoning;
-      pushRendered(rendered, message, true);
-      if (reasoning.trim()) segments.push({ category: 'reasoning', text: reasoning });
-      if (content.trim()) segments.push({ category: roleCategory(block.role), text: content });
+      if (placeFieldBlock(block, context)) continue;
+    } else if (placeTextBlock(block, context)) {
+      continue;
     }
 
-    if (!explicitLorebook.has('after_char') && index === anchors.characterEnd - 1) {
-      lorebooks.insertPosition(rendered, segments, 'after_char', !allowDisruptive && preHistory);
-    }
-    if (index === anchors.authorNote) {
-      lorebooks.insertPosition(rendered, segments, '3', !allowDisruptive && preHistory);
-    }
-    if (index === anchors.example) {
-      lorebooks.insertPosition(rendered, segments, '6', !allowDisruptive && preHistory);
-    }
+    insertLorebookAfterBlock(index, context);
   }
 
   stageDepthItems();
@@ -738,7 +816,6 @@ function placeLayoutPrompt(character, userName, messages, persona, options, run,
 
   return { rendered, segments, lorebook, layout, merge };
 }
-
 function normalizeProviderMessages(rendered, layout, merge) {
   const wrapped = merge.system === 'user' ? wrapLooseSystemItems(rendered, layout.systemMessage) : rendered;
   const merged = merge.adjacent === 'merge' ? mergeAdjacent(wrapped) : wrapped;
@@ -902,6 +979,43 @@ function toolResultText(part) {
   return '';
 }
 
+function collectToolRound(parts, startIndex, history, segments) {
+  const calls = [];
+  const results = [];
+  const groupRound = Number.isInteger(parts[startIndex]?.round) ? parts[startIndex].round : null;
+  let cursor = startIndex;
+  while (cursor < parts.length && parts[cursor]?.type === 'tool') {
+    const toolPart = parts[cursor];
+    const toolRound = Number.isInteger(toolPart.round) ? toolPart.round : null;
+    if (calls.length > 0 && toolRound !== groupRound) break;
+    const callName = typeof toolPart.name === 'string' ? toolPart.name : '';
+    if (callName) {
+      const callId = typeof toolPart.callId === 'string' && toolPart.callId
+        ? toolPart.callId
+        : `call-${history.length}-${segments.length}-${calls.length}`;
+      const args = typeof toolPart.arguments === 'string'
+        ? toolPart.arguments
+        : JSON.stringify(toolPart.arguments ?? {});
+      calls.push({ id: callId, type: 'function', function: { name: callName, arguments: args } });
+      results.push({
+        callId,
+        callSegment: { category: 'tool-call', text: `${callName}(${args})` },
+        result: toolResultText(toolPart)
+      });
+    }
+    cursor += 1;
+  }
+  return { calls, results, cursor };
+}
+
+function appendToolRoundResults(results, history, segments) {
+  for (const item of results) {
+    history.push({ role: 'tool', tool_call_id: item.callId, content: item.result });
+    segments.push(item.callSegment);
+    segments.push({ category: 'tool', text: item.result });
+  }
+}
+
 function expandPartsMessage(message, parts, name, userName, history, segments, imageUrls, run, options = {}, initialSpeaker = name, preserveWhitespace = false) {
   const group = groupContext(options);
   const participants = group?.participants || [];
@@ -1023,39 +1137,11 @@ function expandPartsMessage(message, parts, name, userName, history, segments, i
         role = 'assistant';
         if (lastCharacter) currentSpeaker = lastCharacter;
       }
-      const calls = [];
-      const results = [];
-      const groupRound = Number.isInteger(part.round) ? part.round : null;
-      let cursor = index;
-      while (cursor < parts.length && parts[cursor]?.type === 'tool') {
-        const toolPart = parts[cursor];
-        const toolRound = Number.isInteger(toolPart.round) ? toolPart.round : null;
-        if (calls.length > 0 && toolRound !== groupRound) break;
-        const callName = typeof toolPart.name === 'string' ? toolPart.name : '';
-        if (callName) {
-          const callId = typeof toolPart.callId === 'string' && toolPart.callId
-            ? toolPart.callId
-            : `call-${history.length}-${segments.length}-${calls.length}`;
-          const args = typeof toolPart.arguments === 'string'
-            ? toolPart.arguments
-            : JSON.stringify(toolPart.arguments ?? {});
-          calls.push({ id: callId, type: 'function', function: { name: callName, arguments: args } });
-          results.push({
-            callId,
-            callSegment: { category: 'tool-call', text: `${callName}(${args})` },
-            result: toolResultText(toolPart)
-          });
-        }
-        cursor += 1;
-      }
-      index = cursor - 1;
-      if (calls.length === 0) continue;
-      flush(calls);
-      for (const item of results) {
-        history.push({ role: 'tool', tool_call_id: item.callId, content: item.result });
-        segments.push(item.callSegment);
-        segments.push({ category: 'tool', text: item.result });
-      }
+      const round = collectToolRound(parts, index, history, segments);
+      index = round.cursor - 1;
+      if (round.calls.length === 0) continue;
+      flush(round.calls);
+      appendToolRoundResults(round.results, history, segments);
     }
   }
 
