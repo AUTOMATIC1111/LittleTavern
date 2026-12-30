@@ -64,7 +64,7 @@ export async function runGenerationRounds(options) {
   let hasTimingPrompt = false;
   let hasTimingPrediction = false;
   let hasTimingCache = false;
-  const inlineRunner = Array.isArray(inlineTools) && inlineTools.length > 0
+  const inlineRunner = options.inlineRunner || (Array.isArray(inlineTools) && inlineTools.length > 0
     ? new InlineToolRunner({
       tools: inlineTools,
       chat,
@@ -77,7 +77,7 @@ export async function runGenerationRounds(options) {
         state.images.push(...images);
       }
     })
-    : null;
+    : null);
 
   function currentUsage() {
     if (!hasPrompt) return usageTotal;

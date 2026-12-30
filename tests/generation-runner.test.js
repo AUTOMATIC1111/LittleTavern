@@ -69,6 +69,38 @@ test('collects reply metadata and forwards text events', async () => {
   assert.deepEqual(conversation, [{ role: 'user', content: 'Hi.' }]);
 });
 
+test('uses a provided inline runner for accepted text and drains it', async () => {
+  const pushed = [];
+  let drained = 0;
+  const inlineRunner = {
+    push(text) {
+      pushed.push(text);
+    },
+    markBoundary() {},
+    async drain() {
+      drained += 1;
+    }
+  };
+
+  const rounds = await runGenerationRounds({
+    conversation: [{ role: 'user', content: 'Hi.' }],
+    requestOptions: {},
+    stream: streaming(() => [
+      { type: 'delta', text: 'Hello ' },
+      { type: 'delta', text: 'there.' },
+      { type: 'done', finishReason: 'stop' }
+    ]),
+    getTool: () => null,
+    chat: null,
+    state: generationState(),
+    inlineRunner
+  });
+
+  assert.equal(rounds, 0);
+  assert.deepEqual(pushed, ['Hello ', 'there.']);
+  assert.equal(drained, 1);
+});
+
 test('tracks prompt progress and clears it on the first token', async () => {
   resetPromptProgress();
   const seen = [];

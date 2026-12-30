@@ -361,11 +361,18 @@ export function buildPromptWithSegments(character, userName, messages, persona, 
     });
   const history = createHistoryResolver(character, userName, messages, options, run);
   const placement = placeLayoutPrompt(character, userName, messages, persona, options, run, history);
-  return {
+  const built = {
     messages: normalizeProviderMessages(placement.rendered, placement.layout, placement.merge),
     segments: placement.segments,
     lorebook: placement.lorebook
   };
+  Object.defineProperty(built, 'appendPrompt', {
+    value(items) {
+      appendMessagesToRendered(placement.rendered, placement.segments, items);
+      built.messages = normalizeProviderMessages(placement.rendered, placement.layout, placement.merge);
+    }
+  });
+  return built;
 }
 
 function lorebookGroups(lorebook, lorebookMessage, maxDepth) {

@@ -113,7 +113,7 @@ component-templates.test.js: runtime compilation of the generated settings, asyn
 picker-scene.test.js: seasonal solar arc, symmetry, moon visibility, date-changing moon times and phase, and lunar phase shape tests
 app-prompt-instructions.test.js: extension context prompt append, mode include, and character author note assembly tests
 reasoning-panel.test.js: shared reasoning panel start, stream, status badge, error display, toggle, dismiss, and stale controller tests
-app-swipe.test.js: headless swipe switching, arbitrary swipe deletion, swipe regeneration, conflict handling, and instruction, chat prefill, and fake tool continuation tests
+app-swipe.test.js: headless swipe switching, arbitrary swipe deletion, swipe regeneration, conflict handling, and instruction, chat prefill, fake tool continuation, and single-prompt fallback tests
 app-scroll.test.js: chat follow pinning and scroll-up intent detection tests
 app-images.test.js: headless image attach, remove, reconcile, restore, rollback, delete failure, group owner image upload, composer image attachment, attach button settings, and upload failure, extension avatar write, staged avatar crop reset, avatar crop draft, pointer and pinch gesture, crop save payload, cropped avatar override, and original resampled dimension tracking tests
 server-api.test.js: shared per-file server pool with fresh-server opt-out, health, loopback address recognition, loopback host and non-loopback Origin-vs-Host validation with HTTPS reverse proxy origins and secure-cookie proxy logins, local-only server directory-match check, authentication, replacement font family resolution, user isolation, user deletion with file preservation, tombstone metadata, hidden-name creation blocking, restore, permanent directory deletion, and corrupt-tombstone fallback, malformed and oversized bodies, response compression, traversal, index CSP and framing headers, owner-targeted group chat routes, group image access, group archive, archived chat viewing, restore and purge routes, purged group reference cleanup, Bookquotes author, passage, refresh, and hidden books routes, and corrupt registry startup tests
@@ -134,7 +134,7 @@ chat-messages.test.js: canonical message image records, tool output normalizatio
 inline-materialize.test.js: assistant message macro materialization across swipes and rounds, id uniqueness, preview-only execution, user message and unknown tag exclusions, array normalization, and chat-open in-memory migration tests
 chat-prefetch.test.js: single-slot last-chat prefetch, take once, mismatch drop, and replacement tests
 primitives.test.js: declared order comparator that sorts by order and breaks equal orders by id
-generation-runner.test.js: streamed round metadata, prompt progress tracking and clearing, unique prompt and cumulative usage, tool execution, transparent tool execution, unknown tools, limits, and errors tests
+generation-runner.test.js: streamed round metadata, prompt progress tracking and clearing, provided inline runner use and drain, unique prompt and cumulative usage, tool execution, transparent tool execution, unknown tools, limits, and errors tests
 styles.test.js: base stylesheet import inlining, source order, cycle and path guards, and cache refresh tests
 support/app-harness.js: headless Vue app instance harness with computed state, methods, and watchers accepting canonical message fixtures only
 support/browser-environment.js: fake browser globals, fetch route registry, and streamed response helpers

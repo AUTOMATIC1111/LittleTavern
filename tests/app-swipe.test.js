@@ -4,6 +4,7 @@ import { createBrowserEnvironment, jsonResponse, streamResponse } from './suppor
 import { createAppHarness } from './support/app-harness.js';
 import { chatRoutes, prepareChat } from './support/chat-fixture.js';
 import { on } from '../public/extension-core/events.js';
+import { registerTool } from '../public/extension-core/tools.js';
 import { EMPTY_CONTINUATION_PROMPT } from '../public/prompt.js';
 import {
   activeSwipeIndex,
@@ -366,5 +367,57 @@ test('uses a fake sync_output tool call for empty-input continuation when prefil
     assert.equal(messageGenerationOf(app.messages[0]).continuation, true);
   } finally {
     await harness.dispose();
+  }
+});
+
+test('builds one prompt when the empty-input continuation tool seed is rejected', async () => {
+  const unregister = registerTool({
+    id: 'sync_output',
+    name: 'sync_output',
+    description: 'Reserved tool name.',
+    parameters: { type: 'object', properties: {} },
+    execute() {
+      return 'unused';
+    }
+  });
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: ' More story.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.uiSettings = { ...app.uiSettings, continueWithoutPrefill: 'tool' };
+    app.messages = [messageFixture({
+      swipes: [{
+        id: 'sw_old',
+        speaker: { name: 'Iris' },
+        createdAt: '2026-01-01T00:00:00.000Z',
+        rounds: [{ segments: [textSegment('Old reply.')] }]
+      }]
+    })];
+    app.draftMessage = '';
+    const assemblePrompt = app.assemblePrompt;
+    let assembleCalls = 0;
+    app.assemblePrompt = async options => {
+      assembleCalls += 1;
+      return assemblePrompt(options);
+    };
+
+    await app.sendMessage();
+
+    assert.equal(assembleCalls, 1);
+    const generation = harness.request('POST', '/api/generate');
+    assert.deepEqual(generation.json.messages.at(-1), {
+      role: 'user',
+      content: EMPTY_CONTINUATION_PROMPT
+    });
+    assert.equal(messageDisplayText(app.messages[0]), 'Old reply. More story.');
+  } finally {
+    await harness.dispose();
+    unregister();
   }
 });

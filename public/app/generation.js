@@ -255,18 +255,21 @@ function createGenerationSession(app, options) {
 }
 
 async function streamGenerationSession(app, session, options) {
-  await runCanonicalGenerationRounds(app, {
-    canonical: session.canonical,
-    inlineRunner: session.inlineRunner,
-    conversation: options.conversation,
-    requestOptions: options.requestOptions,
-    controller: session.controller,
-    generationState: session.generationState,
-    getTool: options.getTool,
-    maxRounds: options.maxRounds,
-    hooks: options.hooks
-  });
-  await session.inlineRunner.drain();
+  try {
+    await runCanonicalGenerationRounds(app, {
+      canonical: session.canonical,
+      inlineRunner: session.inlineRunner,
+      conversation: options.conversation,
+      requestOptions: options.requestOptions,
+      controller: session.controller,
+      generationState: session.generationState,
+      getTool: options.getTool,
+      maxRounds: options.maxRounds,
+      hooks: options.hooks
+    });
+  } finally {
+    await session.inlineRunner.drain();
+  }
   if (!session.canonical.hasOutput()) throw emptyReplyError(session.generationState);
 }
 
@@ -331,6 +334,7 @@ function runCanonicalGenerationRounds(app, options) {
     getTool,
     chat: app.chatInfo(),
     state: generationState,
+    inlineRunner,
     maxRounds,
     consumeText: text => canonical.appendText(text),
     onRoundStart: roundIndex => {
@@ -338,7 +342,6 @@ function runCanonicalGenerationRounds(app, options) {
     },
     onText: text => {
       hooks.onTextPrompt?.(text);
-      inlineRunner.push(text);
       hooks.onTextPushed?.(text);
       emitExtensionEvent('streamDelta', { text });
       app.scrollMessagesToBottom();
@@ -354,21 +357,21 @@ function runCanonicalGenerationRounds(app, options) {
     },
     onToolPending: part => {
       hooks.onToolPending?.(part);
-      inlineRunner.markBoundary();
     },
     onToolPart: part => {
-      canonical.addTool({
-        callId: part.callId,
-        name: part.name,
-        arguments: part.arguments,
-        result: part.result,
-        display: part.display,
-        error: part.error,
-        data: part.data,
-        hidden: part.hidden === true
-      });
+      if (part.inline !== true) {
+        canonical.addTool({
+          callId: part.callId,
+          name: part.name,
+          arguments: part.arguments,
+          result: part.result,
+          display: part.display,
+          error: part.error,
+          data: part.data,
+          hidden: part.hidden === true
+        });
+      }
       hooks.onToolPart?.(part);
-      inlineRunner.markBoundary();
       if (hooks.scrollAfterToolPart === true) app.scrollMessagesToBottom();
     },
     onToolLimit: () => app.showError('Tool call limit reached', 'Generation stopped'),
@@ -583,19 +586,20 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
     });
     let continuationTool = null;
     if (continuationToolWanted) {
+      const lifecycle = app.resolveLifecyclePrompt('continue_empty');
       const seeded = applyContinuationToolSeed({
         messages: built.messages,
         segments: built.segments,
         tools: promptToolDefinitions,
-        lifecycle: app.resolveLifecyclePrompt('continue_empty'),
+        lifecycle,
         reservedToolNames: Array.isArray(app.availableTools) ? app.availableTools.map(tool => tool.name) : []
       });
       if (seeded) {
         built = { ...built, messages: seeded.messages, segments: seeded.segments };
         promptToolDefinitions = seeded.tools;
         continuationTool = seeded;
-      } else {
-        built = await app.assemblePrompt(promptOptions);
+      } else if (app.effectiveContextDoc && lifecycle.text.trim()) {
+        built.appendPrompt([{ role: lifecycle.role, text: lifecycle.text, category: 'continuation' }]);
       }
     }
     if (continuationTool) toolMap.set(CONTINUATION_SYNC_TOOL_NAME, continuationSyncTool(continuationTool.toolResult));
