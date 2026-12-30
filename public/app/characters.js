@@ -1444,7 +1444,7 @@ export const charactersComputed = {
         });
         continue;
       }
-      if (!tool || tool.hidden === true) continue;
+      if (!tool || tool.hidden === true || (tool.stripFromDisplay === true && !tool.component)) continue;
       const callId = `greeting-${call.name}-${call.start}-${callIndex}`;
       const previewed = previewInlineExecution({
         id: callId,

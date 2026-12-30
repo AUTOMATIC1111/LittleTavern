@@ -1,0 +1,6 @@
+{
+  "name": "Tutorial Wisp",
+  "version": "1.0.0",
+  "description": "Guide new users through interface elements with tutorial callouts in chat.",
+  "public": ["line.js"]
+}

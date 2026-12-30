@@ -107,6 +107,7 @@ export const appOptions = {
       newUserPassword: '',
       newUserPasswordConfirm: '',
       newUserAddSeraphina: true,
+      newUserAddTutorialWisp: true,
       createProfileOpen: false,
       profileLoginOpen: false,
       profileLoginProfileId: '',
@@ -216,6 +217,7 @@ export const appOptions = {
       toastPanelOpen: false,
       rightExtensionPanelId: '',
       rightPanelReturn: '',
+      sidebarAnchor: null,
       panelMenuOpen: false,
       tabsCanScrollLeft: false,
       tabsCanScrollRight: false,
@@ -584,9 +586,28 @@ export const appOptions = {
     ...templatesWatch,
     ...shortcutsWatch,
     ...tabsWatch,
-    activeTab(value) {
+    activeTab(value, previous) {
       if (value === 'templates') this.loadInstructTemplates();
       if (value === 'context-builder' && this.contextBuilderTab === 'preview') this.refreshContextPreview();
+      emitExtensionEvent('tabChanged', { tab: value, previousTab: previous });
+    },
+    chatPanelOpen: {
+      flush: 'sync',
+      handler(value) {
+        if (value) this.moveSidebarAnchorTo('right');
+      }
+    },
+    rightPanelOpenId: {
+      flush: 'sync',
+      handler(value) {
+        if (value) this.moveSidebarAnchorTo('left');
+      }
+    },
+    portraitVisible: {
+      flush: 'sync',
+      handler(value) {
+        if (value) this.moveSidebarAnchorTo('right');
+      }
     },
     'uiSettings.fontScale'() {
       this.scheduleTabsScrollState();
@@ -832,15 +853,20 @@ export const appOptions = {
         resolveAssetImage: options.resolveAssetImage || null
       });
     },
-    substituteNames(text) {
+    substituteNames(text, message = null) {
       const groupNames = this.isGroupChat
         ? this.groupParticipants.map(participant => participant.name).filter(Boolean)
         : [];
-      return substitute(text, this.selectedCharacter?.name || 'Character', this.activeUserName, null, groupNames);
+      let characterName = this.selectedCharacter?.name || 'Character';
+      if (message && !messageIsUser(message)) {
+        const speaker = messageSpeakerOf(message);
+        if (speaker?.name) characterName = speaker.name;
+      }
+      return substitute(text, characterName, this.activeUserName, null, groupNames);
     },
     renderMessage(message, streaming = false) {
       const raw = this.canonicalMessageDisplayParts(message).filter(part => part?.type === 'text').map(part => part.text).join('');
-      const text = this.substituteNames(raw);
+      const text = this.substituteNames(raw, message);
       const visible = messageIsUser(message) ? text : visibleInlineToolText(text, this.inlineTools, { final: !streaming });
       return this.renderMarkdown(stripLeadingBlankLines(visible), {
         resolveAssetImage: this.messageAssetImageResolver(message)
@@ -850,7 +876,7 @@ export const appOptions = {
       return Boolean(this.isGenerating || this.extensionBusy || this.chatLoading || this.chatConflict);
     },
     renderPartText(part, streaming = false, message = null) {
-      const text = visibleInlineToolText(this.substituteNames(part?.text ?? ''), this.inlineTools, { final: !streaming });
+      const text = visibleInlineToolText(this.substituteNames(part?.text ?? '', message), this.inlineTools, { final: !streaming });
       return this.renderMarkdown(stripLeadingBlankLines(text), {
         resolveAssetImage: message ? this.messageAssetImageResolver(message) : null
       });
@@ -883,7 +909,7 @@ export const appOptions = {
       else this.toolResultExpanded[key] = true;
     },
     renderReasoning(message) {
-      return this.renderMarkdown(this.substituteNames(this.messageReasoning(message)), {
+      return this.renderMarkdown(this.substituteNames(this.messageReasoning(message), message), {
         resolveAssetImage: this.messageAssetImageResolver(message)
       });
     },
@@ -906,6 +932,68 @@ export const appOptions = {
     messageParts(message) {
       return messageRenderParts(message);
     },
+    inlineFlowSkipped(part, message, index) {
+      if (!part || part.type !== 'tool') return false;
+      if (part.partial === true && this.inlineDisplayTool(part)) return true;
+      if (this.inlineDisplayComponent(part, message, index)) return false;
+      if (Array.isArray(part.images) && part.images.length > 0) return false;
+      if (Array.isArray(part.imageIds) && part.imageIds.length > 0) return false;
+      if (part.pending === true && this.resolveToolBody(part, message, index)) return false;
+      const tool = this.availableTools.find(item => item.name === part.name);
+      if (part.hidden === true || !tool || tool.hidden === true) return true;
+      if (tool.stripFromDisplay === true && !tool.component) {
+        return !this.resolveToolBody(part, message, index);
+      }
+      return false;
+    },
+    inlineDisplayRows(parts, message, index) {
+      const list = Array.isArray(parts) ? parts : [];
+      const rows = [];
+      const isText = part => part?.type === 'text';
+      const isFlow = part => isText(part) || Boolean(this.inlineDisplayComponent(part, message, index));
+      const skipped = part => this.inlineFlowSkipped(part, message, index);
+      let cursor = 0;
+      while (cursor < list.length) {
+        if (skipped(list[cursor])) {
+          cursor += 1;
+          continue;
+        }
+        const start = cursor;
+        if (isFlow(list[cursor])) {
+          let end = cursor;
+          let hasInline = false;
+          const items = [];
+          while (end < list.length) {
+            const current = list[end];
+            if (skipped(current)) {
+              end += 1;
+              continue;
+            }
+            if (!isFlow(current)) break;
+            if (!isText(current)) hasInline = true;
+            items.push({
+              part: current,
+              partIndex: current?.displayIndex ?? current?.streamingIndex ?? end
+            });
+            end += 1;
+          }
+          if (hasInline) {
+            rows.push({ type: 'flow', key: `flow-${start}`, items });
+            cursor = end;
+            continue;
+          }
+        }
+        const part = list[cursor];
+        rows.push({
+          type: 'part',
+          key: `part-${cursor}`,
+          part,
+          partIndex: part?.displayIndex ?? part?.streamingIndex ?? cursor
+        });
+        cursor += 1;
+      }
+      return rows;
+    },
     toolPartHidden(part) {
       if (!part || part.type !== 'tool') return false;
       if (part.hidden === true) return true;
@@ -916,7 +1004,8 @@ export const appOptions = {
     inlineToolPartShowsContent(part) {
       if (!part || part.type !== 'tool' || part.inline !== true) return true;
       const tool = this.availableTools.find(item => item.name === part.name);
-      const hidden = part.hidden === true || !tool || tool.hidden === true;
+      const strippedEmpty = Boolean(tool && tool.stripFromDisplay === true && !tool.component);
+      const hidden = part.hidden === true || !tool || tool.hidden === true || strippedEmpty;
       if (!hidden) return true;
       if (part.error) return true;
       if (Array.isArray(part.images) && part.images.length > 0) return true;
@@ -1159,6 +1248,17 @@ export const appOptions = {
       const tool = this.availableTools.find(item => item.name === part.name);
       return tool && tool.component ? tool.component : null;
     },
+    inlineDisplayTool(part) {
+      if (!part || part.type !== 'tool' || part.inline !== true) return null;
+      const tool = this.availableTools.find(item => item.name === part.name);
+      if (!tool || tool.inlineDisplay !== true || !tool.component) return null;
+      return tool;
+    },
+    inlineDisplayComponent(part, message, index) {
+      if (!part || part.type !== 'tool' || part.partial === true || this.toolPartHidden(part)) return null;
+      if (!this.inlineDisplayTool(part)) return null;
+      return this.resolveToolBody(part, message, index);
+    },
     resolveReasoningBody(message, index) {
       const renderer = this.extensionReasoningBodyRenderers.find(item => item.when(message, index));
       return renderer ? renderer.component : null;
@@ -1327,6 +1427,7 @@ export const appOptions = {
       this.newUserPassword = '';
       this.newUserPasswordConfirm = '';
       this.newUserAddSeraphina = true;
+      this.newUserAddTutorialWisp = true;
       this.createProfileOpen = true;
     },
     closeCreateProfile() {
@@ -1335,6 +1436,7 @@ export const appOptions = {
       this.newUserPassword = '';
       this.newUserPasswordConfirm = '';
       this.newUserAddSeraphina = true;
+      this.newUserAddTutorialWisp = true;
       this.error = '';
     },
     async createUser() {
@@ -1346,7 +1448,8 @@ export const appOptions = {
       }
       try {
         await httpApi.createUser(this.newUserName, this.newUserPassword || undefined, {
-          addSeraphina: this.newUserAddSeraphina === true
+          addSeraphina: this.newUserAddSeraphina === true,
+          addTutorialWisp: this.newUserAddTutorialWisp === true
         });
         window.location.reload();
       } catch (error) {

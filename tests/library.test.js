@@ -764,6 +764,74 @@ test('adds the Seraphina card from its asset archive', async () => {
   );
 });
 
+test('adds the Tutorial Wisp card from its extension', async () => {
+  const starterUser = { handle: 'tutorial-reader' };
+  const imported = await starterCard.addTutorialWispCard(starterUser);
+  assert.equal(imported.name, 'Tutorial Wisp');
+  assert.equal(imported.hasCard, true);
+  assert.equal(imported.hasAvatar, true);
+  const stored = await characters.getCharacterCard(starterUser, imported.id);
+  assert.equal(stored.name, 'Tutorial Wisp');
+  assert.equal(stored.alternate_greetings.length, 2);
+  assert.match(stored.alternate_greetings[1], /^That's it - I only made two/);
+  assert.doesNotMatch(stored.alternate_greetings[1], /end_chat/);
+  assert.match(stored.first_mes, /<tutorial-line>.* -> the right arrow<\/tutorial-line>/);
+  assert.match(stored.first_mes, /<end_chat>/);
+  assert.deepEqual(stored.extensions.little_tavern.avatar_crop, {
+    zoom: 2.149,
+    x: 0.6308,
+    y: 0.5614
+  });
+  assert.equal(imported.importSummary.avatar.imported, true);
+  const avatarFile = path.join(root, 'users', 'tutorial-reader', 'characters', 'Tutorial Wisp', 'avatar.svg');
+  assert.ok((await fs.stat(avatarFile)).isFile());
+  await assert.rejects(fs.stat(path.join(root, 'users', 'tutorial-reader', 'characters', 'Tutorial Wisp', 'avatar.png')));
+  const avatar = await characters.readAvatar(starterUser, imported.id);
+  assert.equal(avatar.contentType, 'image/svg+xml');
+  await assert.rejects(
+    characters.saveAvatar(starterUser, imported.id, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>')),
+    /PNG, JPEG, or WebP/
+  );
+  await assert.rejects(characters.saveSvgAvatar(starterUser, imported.id, Buffer.alloc(0)), /Avatar image is empty/);
+  await assert.rejects(characters.saveSvgAvatar(starterUser, imported.id, Buffer.from('<div></div>')), /Avatar must be an SVG image/);
+  await assert.rejects(
+    characters.saveSvgAvatar(starterUser, imported.id, Buffer.from('<svg><script>alert(1)</script></svg>')),
+    /Avatar must be a safe SVG image/
+  );
+  await assert.rejects(
+    characters.saveSvgAvatar(starterUser, imported.id, Buffer.from('<svg onload="alert(1)"></svg>')),
+    /Avatar must be a safe SVG image/
+  );
+  await assert.rejects(
+    characters.saveSvgAvatar(starterUser, imported.id, Buffer.from('<svg><a href="javascript:alert(1)"></a></svg>')),
+    /Avatar must be a safe SVG image/
+  );
+  await assert.rejects(
+    starterCard.loadTutorialWispCard({ card: path.join(root, 'missing-tutorial-wisp.json') }),
+    error => error.code === 'ENOENT'
+  );
+  await assert.rejects(
+    starterCard.loadTutorialWispAvatar({ avatar: path.join(root, 'missing-wisp.svg') }),
+    error => error.code === 'ENOENT'
+  );
+});
+
+test('keeps Tutorial Wisp ahead of Seraphina on a new profile', async () => {
+  const archive = path.join(root, 'wisp-order-seraphina.zip');
+  const png = pngCard({
+    spec: 'chara_card_v2',
+    spec_version: '2.0',
+    data: { name: 'Seraphina', description: 'Starter card.' }
+  });
+  await fs.writeFile(archive, makeZip([{ name: 'Seraphina.png', data: png }]));
+  const user = { handle: 'wisp-order-reader' };
+  await starterCard.addSeraphinaCard(user, { archive });
+  const imported = await starterCard.addTutorialWispCard(user, { updatedAfter: Date.now() });
+  assert.equal(imported.name, 'Tutorial Wisp');
+  const listed = await characters.queryCharacters(user, { sort: 'updated-desc', page: 1, pageSize: 10 });
+  assert.deepEqual(listed.characters.map(character => character.name), ['Tutorial Wisp', 'Seraphina']);
+});
+
 test('imports a PNG card with an avatar and lorebook', async () => {
   const png = pngCard({
     spec: 'chara_card_v2',

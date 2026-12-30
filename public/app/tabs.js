@@ -67,10 +67,7 @@ export const tabsMethods = {
     return getTabPlacementOptions(item);
   },
   selectedRightPanelId() {
-    if (this.characterPanelOpen) return 'characters';
-    if (this.personaPanelOpen) return 'personas';
-    if (this.toastPanelOpen) return 'toasts';
-    return this.rightExtensionPanelId || '';
+    return this.rightPanelOpenId;
   },
   selectRightPanelId(id) {
     this.characterPanelOpen = id === 'characters';
@@ -148,6 +145,12 @@ export const tabsMethods = {
 };
 
 export const tabsComputed = {
+  rightPanelOpenId() {
+    if (this.characterPanelOpen) return 'characters';
+    if (this.personaPanelOpen) return 'personas';
+    if (this.toastPanelOpen) return 'toasts';
+    return this.rightExtensionPanelId || '';
+  },
   tabCatalog() {
     return buildTabCatalog(this.topbarExtensionTabs || [], this.uiSettings?.tabs || emptyLayout());
   },

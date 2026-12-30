@@ -42,10 +42,12 @@ function installWatchers(state) {
   for (const [name, definition] of Object.entries(appOptions.watch || {})) {
     const handler = typeof definition === 'function' ? definition : definition.handler;
     const settings = typeof definition === 'object' ? definition : {};
+    const watchOptions = { deep: settings.deep === true, immediate: settings.immediate === true };
+    if (settings.flush) watchOptions.flush = settings.flush;
     stops.push(watch(
       () => state[name],
       (value, previous) => handler.call(state, value, previous),
-      { deep: settings.deep === true, immediate: settings.immediate === true }
+      watchOptions
     ));
   }
   return stops;

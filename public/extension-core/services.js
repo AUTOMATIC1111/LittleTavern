@@ -29,6 +29,18 @@ export function getChatBlocker() {
   return requireApp().extensionChatBlocker();
 }
 
+export function getActiveTab() {
+  return requireApp().activeTab;
+}
+
+export function setSidebarAnchor(panel) {
+  requireApp().setSidebarAnchor(panel);
+}
+
+export function clearSidebarAnchor(id) {
+  requireApp().clearSidebarAnchor(id);
+}
+
 export function getChatHeader() {
   return requireApp().extensionGetChatHeader();
 }

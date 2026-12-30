@@ -1,3 +1,4 @@
+import { markRaw } from 'vue';
 import { api as httpApi } from '../http.js';
 import { emit as emitExtensionEvent } from '../extension-core/events.js';
 import { CHARACTER_SORTS } from '../forms.js';
@@ -752,6 +753,43 @@ export const settingsMethods = {
   },
   closePanelMenu() {
     this.panelMenuOpen = false;
+  },
+  setSidebarAnchor(panel) {
+    if (!panel || typeof panel !== 'object' || !panel.id || !panel.component) return;
+    const requestedSide = panel.side === 'right' ? 'right' : 'left';
+    const current = this.sidebarAnchor && this.sidebarAnchor.id === panel.id ? this.sidebarAnchor : null;
+    const side = current ? current.side : requestedSide;
+    if (!current) {
+      if (side === 'left') {
+        this.chatPanelOpen = false;
+        this.portraitOpen = false;
+      } else {
+        this.selectRightPanelId('');
+      }
+    }
+    this.sidebarAnchor = {
+      id: String(panel.id),
+      side,
+      component: markRaw(panel.component),
+      props: panel.props && typeof panel.props === 'object' && !Array.isArray(panel.props) ? panel.props : null
+    };
+  },
+  clearSidebarAnchor(id) {
+    if (!this.sidebarAnchor) return;
+    if (typeof id === 'string' && id && this.sidebarAnchor.id !== id) return;
+    this.sidebarAnchor = null;
+  },
+  moveSidebarAnchorTo(side) {
+    if (!this.sidebarAnchor) return;
+    const nextSide = side === 'right' ? 'right' : 'left';
+    if (this.sidebarAnchor.side === nextSide) return;
+    if (nextSide === 'left') {
+      this.chatPanelOpen = false;
+      this.portraitOpen = false;
+    } else {
+      this.selectRightPanelId('');
+    }
+    this.sidebarAnchor = { ...this.sidebarAnchor, side: nextSide };
   },
   closeMobilePanels() {
     if (this.referencePickMode) {

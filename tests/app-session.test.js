@@ -441,6 +441,7 @@ test('prompts for passwords on protected profiles and creates protected profiles
     await app.createUser();
     assert.equal(harness.request('POST', '/api/users').json.password, 'first');
     assert.equal(harness.request('POST', '/api/users').json.addSeraphina, true);
+    assert.equal(harness.request('POST', '/api/users').json.addTutorialWisp, true);
     assert.equal(env.reloads(), 2);
   } finally {
     await harness.dispose();
@@ -458,17 +459,22 @@ test('sends the Seraphina checkbox choice when creating a profile', async () => 
     app.allowNewProfiles = true;
     app.openCreateProfile();
     assert.equal(app.newUserAddSeraphina, true);
+    assert.equal(app.newUserAddTutorialWisp, true);
     app.newUserName = 'Default card';
     await app.createUser();
     assert.equal(harness.requests('POST', '/api/users')[0].json.addSeraphina, true);
+    assert.equal(harness.requests('POST', '/api/users')[0].json.addTutorialWisp, true);
 
     app.openCreateProfile();
     app.newUserName = 'No card';
     app.newUserAddSeraphina = false;
+    app.newUserAddTutorialWisp = false;
     await app.createUser();
     assert.equal(harness.requests('POST', '/api/users')[1].json.addSeraphina, false);
+    assert.equal(harness.requests('POST', '/api/users')[1].json.addTutorialWisp, false);
     app.closeCreateProfile();
     assert.equal(app.newUserAddSeraphina, true);
+    assert.equal(app.newUserAddTutorialWisp, true);
   } finally {
     await harness.dispose();
   }
@@ -515,6 +521,7 @@ test('groups recent profiles, opens login dialogs, and hides profiles from the l
     assert.equal(app.newUserName, '');
     assert.equal(app.newUserPassword, '');
     assert.equal(app.newUserAddSeraphina, true);
+    assert.equal(app.newUserAddTutorialWisp, true);
     app.closeCreateProfile();
 
     app.openOtherProfile();

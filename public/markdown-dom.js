@@ -28,6 +28,13 @@ function morphNode(existing, incoming) {
     existing.replaceWith(incoming);
     return incoming;
   }
+  const existingSlot = existing.getAttribute('data-inline-tool-slot');
+  const incomingSlot = incoming.getAttribute('data-inline-tool-slot');
+  if (existingSlot || incomingSlot) {
+    if (existingSlot && existingSlot === incomingSlot) return existing;
+    existing.replaceWith(incoming);
+    return incoming;
+  }
   morphAttributes(existing, incoming);
   morphChildren(existing, incoming);
   return existing;

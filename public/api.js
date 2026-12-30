@@ -9,6 +9,9 @@ import {
   getChat,
   getChatBlocker,
   getChatHeader,
+  getActiveTab,
+  setSidebarAnchor,
+  clearSidebarAnchor,
   getCharacterCard,
   pickCharacterChat,
   createChat,
@@ -211,6 +214,9 @@ import {
  *   tools whose calls must not run again after an edit; the user can redo them manually.
  * @property {Object|Function} [component] Vue component that renders this tool part in chat.
  *   Receives a part prop containing name, arguments, result, display, and data.
+ * @property {boolean} [inlineDisplay] When true with inline and component, render the
+ *   component inline in the surrounding message text at the macro position instead of
+ *   as a separate block. Defaults to false.
  * @property {{id: string, name?: string, description?: string, summary?: string}} [group] Tools sharing a
  *   group id share one availability picker in the Tools tab. A group with more than one tool can be
  *   switched to per-tool controls from the Tools tab.
@@ -1501,6 +1507,9 @@ export const api = Object.freeze({
      * in the reply text. Inline macros execute as soon as they arrive and do
      * not send results back to the model. They are also offered as fallback
      * function tools, whose descriptions prefer the inline macro form.
+     * Set inlineDisplay to true to render the tool component inside the
+     * message text flow at the macro position; default false keeps the
+     * component in its own block.
      *
      * Set include to decide per prompt whether the macro is offered; it
      * receives {mode, chat, characterName, userName}.
@@ -1896,6 +1905,46 @@ export const api = Object.freeze({
     },
 
     /**
+     * Read the active middle tab id, such as 'chat' or 'connections'.
+     * @returns {string}
+     */
+    getActiveTab() {
+      return getActiveTab();
+    },
+
+    /**
+     * Show or update a sidebar anchor panel. The panel occupies the requested
+     * sidebar side unless it is already shown under the same id, in which case
+     * it keeps its current side. Opening a normal sidebar on the anchor side
+     * moves the anchor to the opposite side and closes sidebars there.
+     * @param {{id: string, side: 'left'|'right', component: Object|Function, props?: Object}} panel
+     */
+    setSidebarAnchor(panel) {
+      if (!panel || typeof panel !== 'object' || Array.isArray(panel)) {
+        throw new Error('Sidebar anchor must be an object');
+      }
+      if (typeof panel.id !== 'string' || !panel.id) throw new Error('Sidebar anchor id is required');
+      if (panel.side !== 'left' && panel.side !== 'right') throw new Error('Sidebar anchor side must be left or right');
+      const componentType = typeof panel.component;
+      if ((componentType !== 'object' || !panel.component) && componentType !== 'function') {
+        throw new Error('Sidebar anchor component is required');
+      }
+      if (panel.props !== undefined && (typeof panel.props !== 'object' || panel.props === null || Array.isArray(panel.props))) {
+        throw new Error('Sidebar anchor props must be an object');
+      }
+      setSidebarAnchor(panel);
+    },
+
+    /**
+     * Clear the sidebar anchor panel, optionally only when it matches id.
+     * @param {string} [id]
+     */
+    clearSidebarAnchor(id) {
+      if (id !== undefined && typeof id !== 'string') throw new Error('Sidebar anchor id must be a string');
+      clearSidebarAnchor(id);
+    },
+
+    /**
      * Render chat markdown with the current UI settings.
      * @param {string} text
      * @returns {string}
@@ -2109,6 +2158,7 @@ export const api = Object.freeze({
      * - generationStarted: { chat: ChatInfo, targetIndex: number|null, continuation: boolean }
      * - generationFinished: { chat: ChatInfo }
      * - generationCanceled: { chat: ChatInfo }
+     * - tabChanged: { tab: string, previousTab: string }
      * - composerChanged: { text: string }
      * - backgroundsChanged: { image: Object|null }
      * - requestPrepared: { messages: Object[], tools?: Object[], model?: string }

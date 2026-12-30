@@ -83,6 +83,10 @@ export default {
       type: String,
       default: ''
     },
+    inputClass: {
+      type: String,
+      default: ''
+    },
     autocomplete: {
       type: String,
       default: 'off'
@@ -362,7 +366,7 @@ export default {
       <div class="editable-picker-row">
         <div class="editable-picker-combo">
           <div class="editable-picker-input">
-            <input v-model.trim="value" type="text" :placeholder="placeholder" :aria-label="inputLabel" :autocomplete="autocomplete" data-form-type="other" data-lpignore="true" data-1p-ignore data-bwignore :disabled="disabled" @input="handleInput" @change="commit">
+            <input v-model.trim="value" type="text" :class="inputClass" :placeholder="placeholder" :aria-label="inputLabel" :autocomplete="autocomplete" data-form-type="other" data-lpignore="true" data-1p-ignore data-bwignore :disabled="disabled" @input="handleInput" @change="commit">
             <button
               v-if="showRefresh"
               type="button"

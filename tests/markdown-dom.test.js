@@ -115,6 +115,31 @@ test('morphing markdown keeps the image node while updating image controls', () 
   assert.equal(updatedModel.getAttribute('class'), 'message-image-model active');
 });
 
+test('morphing markdown keeps matching slot markers and replaces changed slots', () => {
+  const existingBody = new FakeElement('div');
+  const existingSlot = new FakeElement('span', { class: 'inline-tool-slot', 'data-inline-tool-slot': 'body-0' });
+  existingSlot.appendChild(new FakeText('mounted'));
+  existingBody.appendChild(existingSlot);
+
+  const incomingBody = new FakeElement('div');
+  const matchingSlot = new FakeElement('span', { class: 'inline-tool-slot changed', 'data-inline-tool-slot': 'body-0' });
+  matchingSlot.appendChild(new FakeText('fresh'));
+  incomingBody.appendChild(matchingSlot);
+
+  morphChildren(existingBody, incomingBody);
+
+  assert.equal(existingBody.childNodes[0], existingSlot);
+  assert.equal(existingBody.childNodes[0].childNodes[0].nodeValue, 'mounted');
+
+  const replacementParent = new FakeElement('div');
+  const replacementSlot = new FakeElement('span', { class: 'inline-tool-slot', 'data-inline-tool-slot': 'body-1' });
+  replacementParent.appendChild(replacementSlot);
+  morphChildren(existingBody, replacementParent);
+
+  assert.notEqual(existingBody.childNodes[0], existingSlot);
+  assert.equal(existingBody.childNodes[0].getAttribute('data-inline-tool-slot'), 'body-1');
+});
+
 test('morphing markdown updates text and adds or removes nodes', () => {
   const existing = new FakeElement('div');
   const first = new FakeElement('p');

@@ -55,6 +55,9 @@
           <aside v-for="tab in visibleExtensionSidebarTabs" :key="tab.id" v-show="chatPanelOpen && sidebarTab === tab.id" class="chat-sidebar extension-sidebar">
             <component :is="tab.component"></component>
           </aside>
+          <aside v-if="sidebarAnchor && sidebarAnchor.side === 'left' && !smallScreen" class="chat-sidebar sidebar-anchor">
+            <component :is="sidebarAnchor.component" :key="sidebarAnchor.id" v-bind="sidebarAnchor.props || {}"></component>
+          </aside>
           <div v-if="portraitOpen && portraitEntity" v-show="portraitVisible" class="character-portrait">
             <fade-image v-if="portraitHasAvatar" :key="`${portraitTarget}:${portraitEntity.id}`" :src="portraitAvatarUrl" :alt="portraitEntity.name"></fade-image>
             <span v-else class="portrait-initial" aria-hidden="true">{{ initial(portraitEntity.name) }}</span>
@@ -92,6 +95,9 @@
 
         <!-- @include /views/sidebars/toasts.html -->
 
+        <aside v-if="sidebarAnchor && sidebarAnchor.side === 'right' && !smallScreen" class="character-sidebar sidebar-anchor">
+          <component :is="sidebarAnchor.component" :key="sidebarAnchor.id" v-bind="sidebarAnchor.props || {}"></component>
+        </aside>
         <aside v-for="tab in visibleExtensionRightSidebarTabs" :key="tab.id" v-show="rightExtensionPanelId === tab.id" class="character-sidebar extension-right-sidebar">
           <component :is="tab.component"></component>
         </aside>

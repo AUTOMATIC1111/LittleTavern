@@ -104,7 +104,8 @@ export const api = {
   createUser: (name, password, options = {}) => jsonRequest('/api/users', 'POST', {
     name,
     ...(password ? { password } : {}),
-    addSeraphina: options.addSeraphina === true
+    addSeraphina: options.addSeraphina === true,
+    addTutorialWisp: options.addTutorialWisp === true
   }),
   selectUser: (userId, password) => jsonRequest('/api/users/select', 'POST', password === undefined ? { userId } : { userId, password }),
   selectUserByName: (username, password) => jsonRequest('/api/users/select', 'POST', password === undefined ? { username } : { username, password }),

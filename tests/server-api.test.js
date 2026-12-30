@@ -1031,6 +1031,29 @@ test('gives new profiles the forest treehouse background by default', async () =
   });
 });
 
+test('imports the Tutorial Wisp card for new profiles', async () => {
+  await withServer(async server => {
+    const created = await api(server, '/api/users', { method: 'POST', body: { name: 'Wisp Learner', addTutorialWisp: true } });
+    assert.equal(created.status, 201);
+    const listing = await api(server, '/api/characters', { cookie: created.cookie });
+    assert.equal(listing.status, 200);
+    const wisp = listing.json.characters.find(character => character.name === 'Tutorial Wisp');
+    assert.ok(wisp);
+    assert.equal(wisp.hasAvatar, true);
+    const card = await api(server, `/api/characters/${encodeURIComponent(wisp.id)}`, { cookie: created.cookie });
+    assert.equal(card.status, 200);
+    assert.equal(card.json.character.name, 'Tutorial Wisp');
+    assert.equal(card.json.character.alternate_greetings.length, 2);
+    assert.match(card.json.character.first_mes, /<tutorial-line>.* -> the right arrow<\/tutorial-line>/);
+    const avatarResponse = await fetch(`${server.url}/api/characters/${encodeURIComponent(wisp.id)}/avatar`, {
+      headers: { cookie: created.cookie }
+    });
+    assert.equal(avatarResponse.status, 200);
+    assert.equal(avatarResponse.headers.get('content-type'), 'image/svg+xml');
+    assert.equal(avatarResponse.headers.get('content-security-policy'), "default-src 'none'; sandbox");
+  });
+});
+
 test('stores chat data beside the chat without rewriting messages', async () => {
   await withServer(async server => {
     const user = await api(server, '/api/users', { method: 'POST', body: { name: 'Chat Data' } });

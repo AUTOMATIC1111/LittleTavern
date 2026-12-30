@@ -1231,6 +1231,7 @@ export const chatMethods = {
       name: this.selectedChat.name,
       characterId: character.id,
       characterName: character.name,
+      characterAvatarUrl: character.avatarUrl || null,
       userName: this.activeUserName,
       userAvatarUrl: this.openChatPersona?.avatarUrl || null,
       revision: this.chatRevision,

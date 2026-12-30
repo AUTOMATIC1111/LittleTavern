@@ -119,6 +119,9 @@ export function registerTool(tool) {
   if (typeof tool.execute !== 'function') throw new Error('Tool execute must be a function');
   if (tool.hidden !== undefined && typeof tool.hidden !== 'boolean') throw new Error('Tool hidden must be a boolean');
   if (tool.inline !== undefined && typeof tool.inline !== 'boolean') throw new Error('Tool inline must be a boolean');
+  if (tool.inlineDisplay !== undefined && typeof tool.inlineDisplay !== 'boolean') {
+    throw new Error('Tool inlineDisplay must be a boolean');
+  }
   if (tool.blockBreak !== undefined && typeof tool.blockBreak !== 'boolean') throw new Error('Tool blockBreak must be a boolean');
   if (tool.stripFromDisplay !== undefined && typeof tool.stripFromDisplay !== 'boolean') {
     throw new Error('Tool stripFromDisplay must be a boolean');
@@ -183,6 +186,7 @@ export function registerTool(tool) {
     group,
     hidden: tool.hidden === true,
     inline: tool.inline === true,
+    inlineDisplay: tool.inlineDisplay === true,
     blockBreak: tool.blockBreak === true,
     ...(typeof tool.stripFromDisplay === 'boolean' ? { stripFromDisplay: tool.stripFromDisplay } : {}),
     ...(typeof tool.stripFromHistory === 'boolean' ? { stripFromHistory: tool.stripFromHistory } : {}),

@@ -69,6 +69,10 @@
   font-size: 0.88em;
 }
 
+.inline-tool-slot {
+  display: contents;
+}
+
 .message-body {
   color: var(--tavern-style-plain-color, var(--text));
   background-color: var(--tavern-style-plain-background, transparent);
