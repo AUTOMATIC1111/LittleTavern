@@ -159,6 +159,58 @@ test('continuation previews the accumulating swipe without mutating the stored m
   }
 });
 
+test('continuation keeps partial output as a swipe when stopped', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', request => {
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(`${JSON.stringify({ type: 'delta', text: ' more' })}\n`));
+        request.signal?.addEventListener('abort', () => {
+          controller.error(Object.assign(new Error('The operation was aborted'), { name: 'AbortError' }));
+        });
+      }
+    });
+    return new Response(stream, { headers: { 'content-type': 'application/x-ndjson' } });
+  });
+  const harness = createAppHarness({ environment: env, mount: false });
+  const handle = await setupExtension(harness, 'message-continue', { name: 'Message Continue' });
+  const canceled = [];
+  let off = null;
+  try {
+    const app = prepareChat(harness);
+    app.messages = [messageFixture({
+      id: 'm_stop',
+      swipes: [{
+        id: 's_stop',
+        speaker: { name: 'Iris' },
+        rounds: [roundFixture({ segments: [textSegment('Hello.', { id: 'seg_stop' })] })]
+      }]
+    })];
+    off = on('streamDelta', () => {
+      app.stopGeneration();
+    });
+    handle.api.events.emit('chatOpened', { messages: app.messages });
+    const offCanceled = on('generationCanceled', payload => canceled.push(payload));
+    await app.continueMessage(0, { source: 'continue' });
+    await harness.settle();
+    offCanceled();
+
+    const message = app.messages[0];
+    assert.equal(message.swipes.length, 2);
+    assert.equal(message.activeSwipeId, message.swipes[1].id);
+    assert.equal(messageDisplayText(message), 'Hello. more');
+    assert.equal(message.swipes[0].rounds[0].segments[0].raw, 'Hello.');
+    assert.equal(harness.requests('PUT', '/api/characters/iris/chats/tavern').length, 1);
+    assert.equal(canceled.length, 1);
+  } finally {
+    off?.();
+    await handle.close();
+    await harness.dispose();
+  }
+});
+
 test('extension message previews clone input and restore the stored message', async () => {
   const env = createBrowserEnvironment();
   const harness = createAppHarness({ environment: env, mount: false });

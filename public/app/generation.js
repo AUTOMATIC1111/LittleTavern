@@ -445,6 +445,7 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
   const { controller, generationState, canonical, inlineParts, inlineRunner } = session;
   let finalized = false;
   let aborted = false;
+  let partialAbort = false;
   let generatedIndex = null;
   let previousSwipeMessage = null;
   let imagesBeforeGeneration = null;
@@ -628,19 +629,24 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
     if (promptToolDefinitions.length > 0) requestOptions.tools = promptToolDefinitions;
     app.generationStartedAt = new Date().toISOString();
 
-    await streamGenerationSession(app, session, {
-      conversation: [...prompt],
-      requestOptions,
-      getTool: name => toolMap.get(name),
-      maxRounds: app.uiSettings.maxToolRounds,
-      hooks: {
-        onTextPrompt: text => app.appendStreamingText(text),
-        onReasoning: (text, block) => app.appendStreamingReasoning(text, block),
-        onReasoningSignature: (signature, block) => app.appendStreamingReasoningSignature(signature, block),
-        onToolPending: part => app.pushStreamingTool(part),
-        onToolPart: part => app.replaceStreamingTool(part.callId, part)
-      }
-    });
+    try {
+      await streamGenerationSession(app, session, {
+        conversation: [...prompt],
+        requestOptions,
+        getTool: name => toolMap.get(name),
+        maxRounds: app.uiSettings.maxToolRounds,
+        hooks: {
+          onTextPrompt: text => app.appendStreamingText(text),
+          onReasoning: (text, block) => app.appendStreamingReasoning(text, block),
+          onReasoningSignature: (signature, block) => app.appendStreamingReasoningSignature(signature, block),
+          onToolPending: part => app.pushStreamingTool(part),
+          onToolPart: part => app.replaceStreamingTool(part.callId, part)
+        }
+      });
+    } catch (error) {
+      if (error?.name !== 'AbortError' || !canonical.hasOutput()) throw error;
+      partialAbort = true;
+    }
     const added = await finalizeCanonical(generationMetaFor(generationState, continuation));
     try {
       await app.persistChat();
@@ -673,7 +679,7 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
     app.generationController = null;
     app.resetStreamState();
     app.generationStartedAt = null;
-    outcome.canceled = aborted || controller.signal.aborted;
+    outcome.canceled = partialAbort || aborted || controller.signal.aborted;
   }
 }
 
@@ -812,6 +818,7 @@ async function performContinueMessage(app, index, options = {}, outcome = { ran:
   });
   let uploadedIds = [];
   let pendingDiagnosticRef = null;
+  let partialAbort = false;
   try {
     await app.ensureToolsLoaded();
     const toolMap = app.enabledToolMap();
@@ -834,18 +841,23 @@ async function performContinueMessage(app, index, options = {}, outcome = { ran:
     if (context.toolContinuation) {
       toolMap.set(CONTINUATION_SYNC_TOOL_NAME, continuationSyncTool(context.toolResult));
     }
-    await streamGenerationSession(app, session, {
-      conversation,
-      requestOptions,
-      getTool: name => toolMap.get(name),
-      maxRounds: app.uiSettings.maxToolRounds,
-      hooks: {
-        onTextPushed: () => preview(),
-        onReasoning: () => preview(),
-        onToolPart: () => preview(),
-        scrollAfterToolPart: true
-      }
-    });
+    try {
+      await streamGenerationSession(app, session, {
+        conversation,
+        requestOptions,
+        getTool: name => toolMap.get(name),
+        maxRounds: app.uiSettings.maxToolRounds,
+        hooks: {
+          onTextPushed: () => preview(),
+          onReasoning: () => preview(),
+          onToolPart: () => preview(),
+          scrollAfterToolPart: true
+        }
+      });
+    } catch (error) {
+      if (error?.name !== 'AbortError' || !canonical.hasOutput()) throw error;
+      partialAbort = true;
+    }
     const finishedAt = new Date().toISOString();
     generationExtra.lorebookKeywords = context.lorebook ? lorebookKeywords(context.lorebook) : [];
     const { swipe, diagnosticsRef } = await finalizeAndQueueSwipe(app, {
@@ -883,6 +895,7 @@ async function performContinueMessage(app, index, options = {}, outcome = { ran:
       }
     });
     app.scrollMessagesToBottom();
+    outcome.canceled = partialAbort;
     return swipe;
   } catch (error) {
     clearPreview();

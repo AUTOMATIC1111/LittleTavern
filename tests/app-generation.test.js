@@ -425,13 +425,57 @@ test('keeps partial text when generation is stopped', async () => {
 
     assert.equal(app.isGenerating, false);
     assert.equal(app.error, '');
-    assert.equal(app.messages.length, 1);
-    assert.equal(harness.requests('PUT', '/api/characters/iris/chats/tavern').length, 0);
+    assert.equal(app.messages.length, 2);
+    assert.equal(messageDisplayText(app.messages[1]), 'Partial reply');
+    const saved = harness.requests('PUT', '/api/characters/iris/chats/tavern');
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0].json.messages.length, 2);
     assert.equal(finished.length, 0);
     assert.equal(canceled.length, 1);
     assert.equal(canceled[0].chat.name, 'tavern');
   } finally {
     offFinished();
+    offCanceled();
+    await harness.dispose();
+  }
+});
+
+test('discards the draft when generation is stopped before any output', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  let started;
+  const streaming = new Promise(resolve => { started = resolve; });
+  env.route('POST', '/api/generate', request => {
+    const stream = new ReadableStream({
+      start(controller) {
+        request.signal?.addEventListener('abort', () => {
+          controller.error(Object.assign(new Error('The operation was aborted'), { name: 'AbortError' }));
+        });
+        started();
+      }
+    });
+    return new Response(stream, { headers: { 'content-type': 'application/x-ndjson' } });
+  });
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  const canceled = [];
+  const offCanceled = on('generationCanceled', payload => canceled.push(payload));
+  try {
+    const app = prepareChat(harness);
+    app.messages = [userMessageFixture('Hello.', { name: 'Master' })];
+
+    const generation = app.generateReply();
+    await streaming;
+    await new Promise(resolve => setTimeout(resolve, 0));
+    app.stopGeneration();
+    await generation;
+
+    assert.equal(app.isGenerating, false);
+    assert.equal(app.chatRequestError, null);
+    assert.equal(app.messages.length, 1);
+    assert.equal(harness.requests('PUT', '/api/characters/iris/chats/tavern').length, 0);
+    assert.equal(canceled.length, 1);
+  } finally {
     offCanceled();
     await harness.dispose();
   }
