@@ -693,6 +693,53 @@ test('generates in a group with the current speaker and group definitions', asyn
   }
 });
 
+test('empty send in a group chat adds a new reply message with the empty input prompt', async () => {
+  const env = createBrowserEnvironment();
+  env.route('GET', '/api/characters/alice/chats', () => ({ chats: [] }));
+  env.route('GET', '/api/characters/alice', () => ({ character: { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null, description: 'The host.' } }));
+  env.route('GET', '/api/characters/bob', () => ({ character: { id: 'bob', name: 'Bob', hasAvatar: false, avatarUrl: null, description: 'The guest.' } }));
+  env.route('PUT', '/api/characters/alice/chats/tavern', () => ({ revision: 'r2' }));
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Bob continues.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.selectedCharacter = { id: 'alice', name: 'Alice', hasAvatar: false, avatarUrl: null };
+    app.characterCard = { id: 'alice', name: 'Alice', description: 'The host.' };
+    app.chatHeader = {
+      chat_metadata: {
+        group: {
+          characters: [
+            { id: 'alice', name: 'Alice' },
+            { id: 'bob', name: 'Bob' }
+          ]
+        }
+      }
+    };
+    app.groupCards = {};
+    app.messages = [
+      textMessageFixture('Alice was here.', { speaker: { name: 'Alice' } }),
+      textMessageFixture('Bob was here.', { speaker: { name: 'Bob' } })
+    ];
+    app.draftMessage = '';
+
+    await app.sendMessage();
+    await harness.settle();
+
+    assert.equal(app.messages.length, 3);
+    assert.equal(app.messages[1].swipes.length, 1);
+    assert.equal(activeSwipeOf(app.messages[2]).speaker.name, 'Bob');
+    assert.equal(messageDisplayText(app.messages[2]), 'Bob continues.');
+    const request = harness.request('POST', '/api/generate');
+    assert.equal(request.json.messages.at(-1).role, 'user');
+    assert.equal(request.json.messages.at(-1).content.includes(EMPTY_CONTINUATION_PROMPT), true);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('records the first speaking character when the reply starts with a speaker switch', async () => {
   const env = createBrowserEnvironment();
   env.route('GET', '/api/characters/alice/chats', () => ({ chats: [] }));

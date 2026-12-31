@@ -128,7 +128,7 @@ export const contextMethods = {
         mode: 'generation',
         inputIndexMode: 'last-user',
         generationExtra: {},
-        continuation: this.replyContinuation(),
+        emptyInput: this.needsEmptyInputPrompt(),
         previewImages: true
       });
       const promptData = await this.renderTextPromptData(built.messages, { continuation: false });

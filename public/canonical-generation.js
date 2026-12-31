@@ -271,6 +271,7 @@ class CanonicalGeneration {
       }
     }
     if (typeof meta.continuation === 'boolean') generation.continuation = meta.continuation;
+    if (meta.emptyInput === true) generation.emptyInput = true;
     this.generation = Object.keys(generation).length > 0 ? generation : null;
   }
 

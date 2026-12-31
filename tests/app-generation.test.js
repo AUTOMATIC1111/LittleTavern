@@ -8,6 +8,7 @@ import { registerTool } from '../public/extension-core/tools.js';
 import { on } from '../public/extension-core/events.js';
 import { applyPromptProgress, resetPromptProgress } from '../public/prompt-progress.js';
 import { activeSwipeOf, messageDisplayText, messageRenderParts } from '../public/message-view.js';
+import { EMPTY_CONTINUATION_PROMPT } from '../public/prompt.js';
 import { messageFixture, textMessageFixture, textSegment, userMessageFixture } from './support/message-fixtures.js';
 
 test('runs a tool call and feeds the result back into the model', async () => {
@@ -1099,6 +1100,72 @@ test('builds raw prompt text for the message context in text mode', async () => 
     app.activeProviderId = 'chat';
     const chatContext = await app.extensionBuildMessageContext(0);
     assert.equal(chatContext.promptText, null);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('empty send after an assistant message creates a new text-mode reply with the empty input prompt', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('GET', '/api/instruct-templates', () => ({
+    templates: [{
+      id: 'raw',
+      name: 'Raw',
+      builtin: false,
+      template: {
+        name: 'Raw',
+        input_sequence: 'U<',
+        input_suffix: '>U',
+        output_sequence: 'A<',
+        output_suffix: '>A',
+        system_sequence: 'S<',
+        system_suffix: '>S',
+        story_string_prefix: 'S<',
+        story_string_suffix: '>S',
+        wrap: false,
+        macro: false
+      }
+    }],
+    active: 'raw'
+  }));
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Another paragraph.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.backends = [{
+      id: 'openai-text',
+      kind: 'text',
+      supportsReasoningPrefill: true,
+      supportsReasoningTextPrefill: true
+    }];
+    app.providers = [{ id: 'txt', type: 'openai-text', merge: { adjacent: 'keep', system: 'keep' } }];
+    app.activeProviderId = 'txt';
+    app.messages = [textMessageFixture('First paragraph.', {
+      speaker: { name: 'Iris' },
+      reasoning: 'Plan.'
+    })];
+    app.draftMessage = '';
+
+    await app.sendMessage();
+    await harness.settle();
+
+    assert.equal(app.messages.length, 2);
+    assert.equal(app.messages[0].swipes.length, 1);
+    assert.equal(messageDisplayText(app.messages[1]), 'Another paragraph.');
+    const generation = harness.request('POST', '/api/generate');
+    assert.equal(generation.json.prefill, undefined);
+    assert.equal(generation.json.messages.at(-2).role, 'assistant');
+    assert.equal(generation.json.messages.at(-2).content, 'First paragraph.');
+    assert.equal(generation.json.messages.at(-1).role, 'user');
+    assert.equal(generation.json.messages.at(-1).content, EMPTY_CONTINUATION_PROMPT);
+    const context = await app.extensionBuildMessageContext(1, { skipStored: true });
+    assert.equal(context.promptText.includes(EMPTY_CONTINUATION_PROMPT), true);
+    assert.equal(context.promptText.endsWith('A<'), true);
   } finally {
     await harness.dispose();
   }

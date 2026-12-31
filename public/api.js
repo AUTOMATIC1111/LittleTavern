@@ -974,7 +974,7 @@ export const api = Object.freeze({
      * Build the prompt messages that would be sent for a message.
      * Messages with a saved diagnostics snapshot return the exact stored prompt.
      * @param {number} index
-     * @param {{includeTarget?: boolean, targetText?: string, continuation?: boolean, mode?: string, skipStored?: boolean, skipPostHistory?: boolean, appendPrompt?: string, appendRole?: string, appendCategory?: string, generationExtra?: Object, textContinuation?: boolean, continuationText?: string, continuationUser?: boolean}} [options]
+     * @param {{includeTarget?: boolean, targetText?: string, emptyInput?: boolean, continuation?: boolean, mode?: string, skipStored?: boolean, skipPostHistory?: boolean, appendPrompt?: string, appendRole?: string, appendCategory?: string, generationExtra?: Object, textContinuation?: boolean, continuationText?: string, continuationUser?: boolean}} [options]
      * @returns {Promise<MessageContext>}
      */
     forMessage(index, options = {}) {

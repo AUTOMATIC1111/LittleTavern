@@ -511,12 +511,12 @@ export const chatMethods = {
   skippedFromSpeakerFlow(message) {
     return messageIsHidden(message);
   },
-  speakerForGeneration(swipeIndex = null, continuation = false) {
+  speakerForGeneration(swipeIndex = null) {
     const participants = this.groupParticipants;
     const fallback = participants[0] || null;
     if (!this.isGroupChat) return fallback;
     const end = Number.isInteger(swipeIndex) ? swipeIndex : this.messages.length;
-    const slice = continuation ? this.messages : this.messages.slice(0, end);
+    const slice = this.messages.slice(0, end);
     return lastSpeakerFromChain(speakerChain(slice, {
       participants,
       initialSpeaker: fallback,
@@ -1218,7 +1218,7 @@ export const chatMethods = {
     if (typeof stored === 'string' && stored) return stored;
     return this.selectedChat?.name || '';
   },
-  replyContinuation() {
+  needsEmptyInputPrompt() {
     const last = [...this.messages].reverse().find(message => (
       message && !messageIsSystem(message) && !this.skippedFromSpeakerFlow(message)
     ));
@@ -1248,7 +1248,7 @@ export const chatMethods = {
     const end = Number.isInteger(options.end) ? options.end : this.messages.length;
     const mode = typeof options.mode === 'string' && options.mode ? options.mode : 'inspect';
     const targetMessage = options.targetMessage ?? null;
-    const continuation = options.continuation === true;
+    const emptyInput = options.emptyInput === true;
     const prefill = typeof options.prefill === 'string' && options.prefill ? options.prefill : '';
     const textContinuation = this.activeProviderIsText && options.textContinuation === true;
     const chatPrefill = prefill !== '';
@@ -1340,7 +1340,7 @@ export const chatMethods = {
       if (textContinuation && options.continuationUser === true) appendBeforeContinuation.push(appendPrompt);
       else if (!textContinuation && !chatPrefill) append.push(appendPrompt);
     }
-    if (!textContinuation && !chatPrefill && continuation && this.effectiveContextDoc && options.skipContinuationPrompt !== true) {
+    if (!textContinuation && !chatPrefill && emptyInput && this.effectiveContextDoc) {
       const lifecycle = this.resolveLifecyclePrompt('continue_empty');
       if (lifecycle.text.trim()) append.push({ role: lifecycle.role, text: lifecycle.text, category: 'continuation' });
     }
@@ -1594,14 +1594,18 @@ export const chatMethods = {
       break;
     }
     const storedContinuation = projectedMessage.generation?.continuation;
-    const continuation = typeof options.continuation === 'boolean'
-      ? options.continuation
-      : (includeTarget ? false : (storedContinuation === true || (
-        storedContinuation === undefined &&
-        !messageIsUser(message) &&
-        previous &&
-        !messageIsUser(previous) &&
-        !messageIsSystem(previous)
+    const storedEmptyInput = projectedMessage.generation?.emptyInput;
+    const emptyInput = typeof options.emptyInput === 'boolean'
+      ? options.emptyInput
+      : (typeof options.continuation === 'boolean' ? options.continuation : (includeTarget ? false : (
+        storedEmptyInput === true || storedContinuation === true || (
+          storedEmptyInput === undefined &&
+          storedContinuation === undefined &&
+          !messageIsUser(message) &&
+          previous &&
+          !messageIsUser(previous) &&
+          !messageIsSystem(previous)
+        )
       )));
     const targetMessageForPrompt = isPlainObjectValue(options.targetMessage) ? options.targetMessage : message;
     const built = await this.assemblePrompt({
@@ -1610,7 +1614,7 @@ export const chatMethods = {
       targetIndex: index,
       targetMessage: targetText === null ? targetMessageForPrompt : this.messageWithTargetText(targetMessageForPrompt, targetText),
       targetText: targetText === null ? undefined : targetText,
-      continuation,
+      emptyInput,
       generationExtra,
       inputIndexMode: 'target-user',
       appendPrompt: options.appendPrompt,

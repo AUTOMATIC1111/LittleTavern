@@ -5,7 +5,7 @@ import { createCanonicalAssistantMessage, createCanonicalUserMessage, isPlainObj
 import { createCanonicalGeneration } from '../canonical-generation.js';
 import { activeSwipeOf, isCanonicalMessage, messageIsUser } from '../message-view.js';
 import { nativeToolPart, projectRoundSegmentParts } from '../message-projections.js';
-import { appendSwipeToMessage, applyContinuationToolSeed, buildContinuationPromptContext, continuationPrefillMode, continuationSyncTool, continuationToolFallbackEligible, CONTINUATION_SYNC_TOOL_NAME, materializeContinuationSwipe, materializeTokenRerollSwipe } from '../message-operations.js';
+import { appendSwipeToMessage, buildContinuationPromptContext, continuationSyncTool, CONTINUATION_SYNC_TOOL_NAME, materializeContinuationSwipe, materializeTokenRerollSwipe } from '../message-operations.js';
 import { createMessage } from '../message-schema.js';
 import { lorebookKeywords } from '../lorebook.js';
 import { emit as emitExtensionEvent, emitAsync as emitExtensionEventAsync } from '../extension-core/events.js';
@@ -80,13 +80,14 @@ function runCanonicalSnapshotFinalizers(app, generation, speaker, inlineParts = 
   return isPlainObjectValue(finalized.extra) ? finalized.extra : null;
 }
 
-function generationMetaFor(generationState, continuation) {
+function generationMetaFor(generationState, continuation, emptyInput = false) {
   const meta = {
     model: generationState.model,
     usage: generationState.usage,
     timings: generationState.timings,
     finishReason: generationState.finishReason,
-    continuation
+    ...(continuation ? { continuation: true } : {}),
+    ...(emptyInput ? { emptyInput: true } : {})
   };
   if (generationState.usageRounds > 1) {
     meta.usageTotal = generationState.usageTotal;
@@ -383,59 +384,26 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
   outcome.ran = true;
   app.dismissChatRequestError();
   const swipeIndex = Number.isInteger(options.swipeIndex) ? options.swipeIndex : null;
-  const wantsContinuation = options.continuation === true && swipeIndex === null;
-  let continuationTargetIndex = null;
-  let continuationBaseSwipe = null;
-  if (wantsContinuation) {
-    let targetIndex = -1;
-    for (let index = app.messages.length - 1; index >= 0; index -= 1) {
-      const candidate = app.messages[index];
-      if (!candidate || isCanonicalMessage(candidate) === false) continue;
-      const role = candidate.role;
-      if (role === 'system') continue;
-      if (app.skippedFromSpeakerFlow(candidate)) continue;
-      targetIndex = index;
-      break;
-    }
-    if (targetIndex >= 0) {
-      const target = app.messages[targetIndex];
-      const active = activeSwipeOf(target);
-      if (active && Array.isArray(active.rounds) && active.rounds.length > 0) {
-        const roundIndex = active.rounds.length - 1;
-        const segmentCount = Array.isArray(active.rounds[roundIndex].segments) ? active.rounds[roundIndex].segments.length : 0;
-        const materialized = materializeContinuationSwipe(active, { round: roundIndex, segment: segmentCount }, {
-          swipeId: nextLocalId('sw'),
-          createdAt: new Date().toISOString(),
-          includeParent: true
-        });
-        continuationBaseSwipe = materialized.swipe;
-        continuationTargetIndex = targetIndex;
-      }
-    }
-  }
-  const continuation = continuationBaseSwipe !== null;
-  const targetSwipeId = continuationBaseSwipe?.id || nextLocalId('sw');
+  const emptyInput = options.emptyInput === true && swipeIndex === null && app.needsEmptyInputPrompt();
+  const targetSwipeId = nextLocalId('sw');
   const newMessageId = nextLocalId('msg');
   app.isGenerating = true;
-  if (swipeIndex === null && continuationTargetIndex === null) app.followChatEnd = true;
+  if (swipeIndex === null) app.followChatEnd = true;
   beginActivity('generating', { slow: true });
   app.resetStreamState();
-  app.swipeTargetIndex = swipeIndex ?? continuationTargetIndex ?? null;
-  app.draftSpeaker = continuationBaseSwipe?.speaker
-    ? { ...continuationBaseSwipe.speaker }
-    : app.speakerForGeneration(swipeIndex, continuation);
+  app.swipeTargetIndex = swipeIndex;
+  app.draftSpeaker = app.speakerForGeneration(swipeIndex);
   app.draftStartSpeaker = app.draftSpeaker;
-  app.draftStartedAt = swipeIndex === null && continuationTargetIndex === null ? new Date().toISOString() : null;
+  app.draftStartedAt = swipeIndex === null ? new Date().toISOString() : null;
   app.generationStartedAt = null;
   app.error = '';
   emitExtensionEvent('generationStarted', {
     chat: app.chatInfo(),
-    targetIndex: swipeIndex ?? continuationTargetIndex,
-    continuation
+    targetIndex: swipeIndex,
+    continuation: false
   });
   const generationExtra = {};
   const session = createGenerationSession(app, {
-    baseSwipe: continuationBaseSwipe,
     tools: app.runtimeInlineTools,
     onPart: part => {
       if (part.pending) app.pushStreamingTool(part);
@@ -495,9 +463,7 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
     const finalSpeaker = app.isGroupChat
       ? (firstSegment?.speaker || app.draftStartSpeaker || app.draftSpeaker)
       : app.draftSpeaker;
-    const messageId = continuationTargetIndex !== null
-      ? app.messages[continuationTargetIndex].id
-      : (swipeIndex !== null ? app.messages[swipeIndex].id : newMessageId);
+    const messageId = swipeIndex !== null ? app.messages[swipeIndex].id : newMessageId;
     const { swipe, diagnosticsRef } = await finalizeAndQueueSwipe(app, {
       canonical,
       generationState,
@@ -508,7 +474,7 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
       meta,
       swipeId: targetSwipeId,
       speaker: finalSpeaker,
-      createdAt: continuationBaseSwipe?.createdAt || startedAt,
+      createdAt: startedAt,
       startedAt,
       finishedAt,
       tools: app.availableTools.filter(tool => tool.inline === true),
@@ -518,12 +484,7 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
     finalized = true;
     pendingDiagnosticRef = diagnosticsRef || null;
     app.dismissChatRequestError();
-    if (continuationTargetIndex !== null) {
-      generatedIndex = continuationTargetIndex;
-      previousSwipeMessage = app.messages[continuationTargetIndex];
-      const next = appendSwipeToMessage(app.messages[continuationTargetIndex], swipe);
-      app.messages.splice(continuationTargetIndex, 1, next);
-    } else if (swipeIndex !== null) {
+    if (swipeIndex !== null) {
       generatedIndex = swipeIndex;
       previousSwipeMessage = app.messages[swipeIndex];
       const next = appendSwipeToMessage(app.messages[swipeIndex], swipe);
@@ -552,7 +513,7 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
 
   try {
     await app.ensureToolsLoaded();
-    let promptToolDefinitions = app.enabledToolDefinitions({
+    const promptToolDefinitions = app.enabledToolDefinitions({
       mode: 'generation',
       chat: app.chatInfo(),
       characterName: app.promptCharacter?.name || app.selectedCharacter?.name || '',
@@ -560,50 +521,15 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
     });
     const toolMap = app.enabledToolMap();
     const end = swipeIndex === null ? app.messages.length : swipeIndex;
-    const continuationTarget = continuation && continuationTargetIndex !== null
-      ? app.messages[continuationTargetIndex]
-      : null;
-    const continuationPrefill = continuation
-      ? continuationPrefillMode(continuationTarget, app.activeProviderPrefillSupport)
-      : '';
-    const continuationToolWanted = Boolean(continuation && continuationTarget && !continuationPrefill
-      && continuationToolFallbackEligible(continuationTarget, {
-        uiSettings: app.uiSettings,
-        toolsSupported: app.activeProviderSupportsTools
-      }));
-    const promptOptions = {
+    const built = await app.assemblePrompt({
       end,
       mode: 'generation',
       targetIndex: swipeIndex,
       targetMessage: swipeIndex === null ? null : app.messages[swipeIndex],
-      continuation,
+      emptyInput,
       generationExtra,
-      inputIndexMode: swipeIndex === null ? 'last-user' : 'none',
-      ...(continuationPrefill ? { prefill: continuationPrefill } : {})
-    };
-    let built = await app.assemblePrompt({
-      ...promptOptions,
-      ...(continuationToolWanted ? { skipContinuationPrompt: true } : {})
+      inputIndexMode: swipeIndex === null ? 'last-user' : 'none'
     });
-    let continuationTool = null;
-    if (continuationToolWanted) {
-      const lifecycle = app.resolveLifecyclePrompt('continue_empty');
-      const seeded = applyContinuationToolSeed({
-        messages: built.messages,
-        segments: built.segments,
-        tools: promptToolDefinitions,
-        lifecycle,
-        reservedToolNames: Array.isArray(app.availableTools) ? app.availableTools.map(tool => tool.name) : []
-      });
-      if (seeded) {
-        built = { ...built, messages: seeded.messages, segments: seeded.segments };
-        promptToolDefinitions = seeded.tools;
-        continuationTool = seeded;
-      } else if (app.effectiveContextDoc && lifecycle.text.trim()) {
-        built.appendPrompt([{ role: lifecycle.role, text: lifecycle.text, category: 'continuation' }]);
-      }
-    }
-    if (continuationTool) toolMap.set(CONTINUATION_SYNC_TOOL_NAME, continuationSyncTool(continuationTool.toolResult));
     generationExtra.lorebookKeywords = lorebookKeywords(built.lorebook);
     const prompt = built.messages;
     promptDiagnosticsPayload = buildDiagnosticsPayload({
@@ -613,10 +539,7 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
       lorebook: built.lorebook,
       userName: app.activeUserName,
       characterName: app.promptCharacter?.name || app.selectedCharacter?.name || '',
-      extra: {
-        ...(continuationPrefill ? { prefill: continuationPrefill } : {}),
-        ...(continuationTool ? { toolContinuation: true } : {})
-      }
+      extra: emptyInput ? { emptyInput: true } : {}
     });
     const requestOptions = collectGenerationOptions({
       chat: app.chatInfo(),
@@ -624,7 +547,6 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
       targetIndex: swipeIndex
     });
     requestOptions.llmRequestType = 'chat';
-    if (continuationPrefill) requestOptions.prefill = continuationPrefill;
     if (app.isGroupChat) requestOptions.group = true;
     if (promptToolDefinitions.length > 0) requestOptions.tools = promptToolDefinitions;
     app.generationStartedAt = new Date().toISOString();
@@ -647,7 +569,8 @@ async function performGenerateReply(app, options = {}, outcome = { ran: false, c
       if (error?.name !== 'AbortError' || !canonical.hasOutput()) throw error;
       partialAbort = true;
     }
-    const added = await finalizeCanonical(generationMetaFor(generationState, continuation));
+    const added = await finalizeCanonical(generationMetaFor(generationState, false, emptyInput));
+
     try {
       await app.persistChat();
     } catch (persistError) {
@@ -1100,7 +1023,7 @@ export const generationMethods = {
       this.error = '';
       if (!text && !hasImages) {
         if (overrideText === null) this.draftMessage = '';
-        replyOptions = { continuation: this.replyContinuation() };
+        replyOptions = { emptyInput: true };
         return;
       }
       this.sendingMessage = true;

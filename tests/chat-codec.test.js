@@ -447,6 +447,31 @@ test('exports canonical messages to legacy shape with explicit unaligned lossy m
   assert.equal(reloaded.messages[0].swipes[0].rounds[0].segments[0].raw, 'Simple reply.');
 });
 
+test('preserves empty input reply metadata across legacy export and import', () => {
+  const message = messageFixture({
+    id: 'msg_empty_input',
+    swipes: [{
+      id: 'sw_empty_input',
+      speaker: { id: 'mira', name: 'Mira' },
+      createdAt: '2026-01-04T00:00:00.000Z',
+      rounds: [{ segments: [textSegment('Additional reply.', { id: 'seg_empty_input' })] }],
+      generation: { model: 'm', continuation: false, emptyInput: true }
+    }]
+  });
+  const exported = exportMessageToLegacy(message);
+  assert.equal(exported.message.extra.emptyInput, true);
+  assert.equal(exported.message.extra.continuation, false);
+  assert.equal(exported.message.extra.legacyExtra, undefined);
+
+  const converted = legacyMessageToV2(exported.message);
+  assert.deepEqual(converted.message.swipes[0].generation, {
+    model: 'm',
+    continuation: false,
+    emptyInput: true
+  });
+  assert.equal(converted.message.swipes[0].extensions?.legacyExtra, undefined);
+});
+
 test('exports message extensions and attachment images back to legacy fields', () => {
   const message = messageFixture({
     role: 'user',

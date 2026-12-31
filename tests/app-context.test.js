@@ -756,7 +756,7 @@ test('previews the request for the open chat', async () => {
   }
 });
 
-test('previews the empty input continuation when the last message is from the character', async () => {
+test('previews the empty input reply when the last message is from the character', async () => {
   const env = contextEnvironment();
   chatRoutes(env);
   const harness = createAppHarness({ environment: env, mount: false });

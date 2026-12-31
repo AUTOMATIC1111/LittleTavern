@@ -4,7 +4,6 @@ import { createBrowserEnvironment, jsonResponse, streamResponse } from './suppor
 import { createAppHarness } from './support/app-harness.js';
 import { chatRoutes, prepareChat } from './support/chat-fixture.js';
 import { on } from '../public/extension-core/events.js';
-import { registerTool } from '../public/extension-core/tools.js';
 import { EMPTY_CONTINUATION_PROMPT } from '../public/prompt.js';
 import {
   activeSwipeIndex,
@@ -235,53 +234,11 @@ test('generates a new swipe on the target message', async () => {
   }
 });
 
-test('continues after an assistant message with the empty continuation prompt', async () => {
+test('empty send after an assistant message creates a new reply with the empty input prompt', async () => {
   const env = createBrowserEnvironment();
   chatRoutes(env);
   env.route('POST', '/api/generate', () => streamResponse([
     { type: 'delta', text: 'More story.' },
-    { type: 'done', finishReason: 'stop' }
-  ]));
-
-  const harness = createAppHarness({ environment: env, mount: false });
-  try {
-    const app = prepareChat(harness);
-    app.messages = [messageFixture({
-      swipes: [{
-        id: 'sw_old',
-        speaker: { name: 'Iris' },
-        createdAt: '2026-01-01T00:00:00.000Z',
-        rounds: [{ segments: [textSegment('Old reply.')] }]
-      }]
-    })];
-    app.draftMessage = '';
-
-    await app.sendMessage();
-
-    assert.equal(app.messages.length, 1);
-    assert.equal(app.messages[0].swipes.length, 2);
-    const message = app.messages[0];
-    assert.equal(messageDisplayText(message), 'Old reply.More story.');
-    assert.equal(swipeText(message, 0), 'Old reply.');
-    assert.equal(swipeText(message, 1), 'Old reply.More story.');
-    assert.equal(messageGenerationOf(message).continuation, true);
-
-    const generation = harness.request('POST', '/api/generate');
-    assert.deepEqual(generation.json.messages.at(-1), {
-      role: 'user',
-      content: EMPTY_CONTINUATION_PROMPT
-    });
-    assert.equal(harness.requests('PUT', '/api/characters/iris/chats/tavern').length, 1);
-  } finally {
-    await harness.dispose();
-  }
-});
-
-test('uses chat prefill for empty-input continuation when the backend supports it', async () => {
-  const env = createBrowserEnvironment();
-  chatRoutes(env);
-  env.route('POST', '/api/generate', () => streamResponse([
-    { type: 'delta', text: ' More story.' },
     { type: 'done', finishReason: 'stop' }
   ]));
 
@@ -309,115 +266,144 @@ test('uses chat prefill for empty-input continuation when the backend supports i
 
     await app.sendMessage();
 
+    assert.equal(app.messages.length, 2);
+    assert.equal(app.messages[0].swipes.length, 1);
+    assert.equal(messageDisplayText(app.messages[0]), 'Old reply.');
+    const reply = app.messages[1];
+    assert.equal(messageDisplayText(reply), 'More story.');
+    assert.equal(messageGenerationOf(reply).continuation, undefined);
+    assert.equal(messageGenerationOf(reply).emptyInput, true);
+    const context = await app.extensionBuildMessageContext(1, { skipStored: true });
+    assert.equal(context.messages.some(message => String(message.content ?? '').includes(EMPTY_CONTINUATION_PROMPT)), true);
+
     const generation = harness.request('POST', '/api/generate');
-    assert.equal(generation.json.prefill, 'reasoning_text');
-    assert.deepEqual(generation.json.messages.at(-1), {
+    assert.equal(generation.json.prefill, undefined);
+    assert.equal(generation.json.tools, undefined);
+    assert.equal(generation.json.messages.some(message => message.role === 'tool'), false);
+    assert.deepEqual(generation.json.messages.at(-2), {
       role: 'assistant',
       content: 'Old reply.',
       reasoning_content: 'Plan.'
     });
-    assert.equal(messageDisplayText(app.messages[0]), 'Old reply. More story.');
-  } finally {
-    await harness.dispose();
-  }
-});
-
-test('uses a fake sync_output tool call for empty-input continuation when prefill is unavailable', async () => {
-  const env = createBrowserEnvironment();
-  chatRoutes(env);
-  env.route('POST', '/api/generate', () => streamResponse([
-    { type: 'delta', text: ' More story.' },
-    { type: 'done', finishReason: 'stop' }
-  ]));
-
-  const harness = createAppHarness({ environment: env, mount: false });
-  try {
-    const app = prepareChat(harness);
-    app.uiSettings = { ...app.uiSettings, continueWithoutPrefill: 'tool' };
-    app.messages = [messageFixture({
-      swipes: [{
-        id: 'sw_old',
-        speaker: { name: 'Iris' },
-        createdAt: '2026-01-01T00:00:00.000Z',
-        rounds: [{ segments: [textSegment('Old reply.')] }]
-      }]
-    })];
-    app.draftMessage = '';
-
-    await app.sendMessage();
-
-    const generation = harness.request('POST', '/api/generate');
-    assert.equal(generation.json.prefill, undefined);
-    assert.deepEqual(generation.json.tools.map(tool => tool.function.name), ['sync_output']);
-    const seededAssistant = generation.json.messages.at(-2);
-    assert.equal(seededAssistant.role, 'assistant');
-    assert.equal(seededAssistant.content, 'Old reply.');
-    assert.deepEqual(seededAssistant.tool_calls, [{
-      id: 'call_sync_output',
-      type: 'function',
-      function: { name: 'sync_output', arguments: '{}' }
-    }]);
-    const toolResult = generation.json.messages.at(-1);
-    assert.equal(toolResult.role, 'tool');
-    assert.equal(toolResult.tool_call_id, 'call_sync_output');
-    const resultPayload = JSON.parse(toolResult.content);
-    assert.equal(resultPayload.status, 'ok');
-    assert.ok(resultPayload.instruction.includes(EMPTY_CONTINUATION_PROMPT));
-    assert.equal(messageDisplayText(app.messages[0]), 'Old reply. More story.');
-    assert.equal(messageGenerationOf(app.messages[0]).continuation, true);
-  } finally {
-    await harness.dispose();
-  }
-});
-
-test('builds one prompt when the empty-input continuation tool seed is rejected', async () => {
-  const unregister = registerTool({
-    id: 'sync_output',
-    name: 'sync_output',
-    description: 'Reserved tool name.',
-    parameters: { type: 'object', properties: {} },
-    execute() {
-      return 'unused';
-    }
-  });
-  const env = createBrowserEnvironment();
-  chatRoutes(env);
-  env.route('POST', '/api/generate', () => streamResponse([
-    { type: 'delta', text: ' More story.' },
-    { type: 'done', finishReason: 'stop' }
-  ]));
-
-  const harness = createAppHarness({ environment: env, mount: false });
-  try {
-    const app = prepareChat(harness);
-    app.uiSettings = { ...app.uiSettings, continueWithoutPrefill: 'tool' };
-    app.messages = [messageFixture({
-      swipes: [{
-        id: 'sw_old',
-        speaker: { name: 'Iris' },
-        createdAt: '2026-01-01T00:00:00.000Z',
-        rounds: [{ segments: [textSegment('Old reply.')] }]
-      }]
-    })];
-    app.draftMessage = '';
-    const assemblePrompt = app.assemblePrompt;
-    let assembleCalls = 0;
-    app.assemblePrompt = async options => {
-      assembleCalls += 1;
-      return assemblePrompt(options);
-    };
-
-    await app.sendMessage();
-
-    assert.equal(assembleCalls, 1);
-    const generation = harness.request('POST', '/api/generate');
     assert.deepEqual(generation.json.messages.at(-1), {
       role: 'user',
       content: EMPTY_CONTINUATION_PROMPT
     });
-    assert.equal(messageDisplayText(app.messages[0]), 'Old reply. More story.');
+    const saves = harness.requests('PUT', '/api/characters/iris/chats/tavern');
+    assert.equal(saves.length, 1);
+    assert.equal(saves[0].json.messages.length, 2);
   } finally {
     await harness.dispose();
-    unregister();
+  }
+});
+
+test('empty send in an empty chat requests a new reply with the empty input prompt', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'First reply.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.draftMessage = '';
+
+    await app.sendMessage();
+
+    assert.equal(app.messages.length, 1);
+    assert.equal(messageDisplayText(app.messages[0]), 'First reply.');
+    assert.equal(messageGenerationOf(app.messages[0]).emptyInput, true);
+    const generation = harness.request('POST', '/api/generate');
+    assert.equal(generation.json.messages.at(-1).role, 'user');
+    assert.equal(generation.json.messages.at(-1).content.includes(EMPTY_CONTINUATION_PROMPT), true);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('empty send after a user message requests a reply without the empty input prompt', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Reply.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.messages = [userMessageFixture('Hi.', { name: 'Master' })];
+    app.draftMessage = '';
+
+    await app.sendMessage();
+
+    assert.equal(app.messages.length, 2);
+    assert.equal(messageDisplayText(app.messages[1]), 'Reply.');
+    assert.equal(messageGenerationOf(app.messages[1]).emptyInput, undefined);
+    const generation = harness.request('POST', '/api/generate');
+    const messages = generation.json.messages;
+    assert.equal(messages.some(message => message.content === EMPTY_CONTINUATION_PROMPT), false);
+    assert.equal(messages.at(-1).role, 'user');
+    assert.equal(messages.at(-1).content.endsWith('Hi.'), true);
+    const context = await app.extensionBuildMessageContext(1, { skipStored: true });
+    assert.equal(context.messages.some(message => String(message.content ?? '').includes(EMPTY_CONTINUATION_PROMPT)), false);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('Generate reply shortcut creates a new reply after an assistant message', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'delta', text: 'Shortcut reply.' },
+    { type: 'done', finishReason: 'stop' }
+  ]));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.messages = [messageFixture({
+      swipes: [{
+        id: 'sw_shortcut',
+        speaker: { name: 'Iris' },
+        createdAt: '2026-01-01T00:00:00.000Z',
+        rounds: [{ segments: [textSegment('Old reply.')] }]
+      }]
+    })];
+    const event = {
+      key: 'Enter',
+      code: 'Enter',
+      keyCode: 13,
+      ctrlKey: true,
+      shiftKey: false,
+      altKey: true,
+      metaKey: false,
+      isComposing: false,
+      defaultPrevented: false,
+      target: null,
+      preventDefault() {
+        this.defaultPrevented = true;
+      }
+    };
+    app.handleKeydown(event);
+    for (let attempt = 0; attempt < 100 && (!app.isGenerating || app.messages.length < 2); attempt += 1) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    await harness.settle();
+
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(app.messages.length, 2);
+    assert.equal(app.messages[0].swipes.length, 1);
+    assert.equal(messageDisplayText(app.messages[1]), 'Shortcut reply.');
+    assert.equal(messageGenerationOf(app.messages[1]).emptyInput, true);
+    const generation = harness.request('POST', '/api/generate');
+    assert.equal(generation.json.prefill, undefined);
+    assert.equal(generation.json.messages.at(-1).role, 'user');
+    assert.equal(generation.json.messages.at(-1).content.includes(EMPTY_CONTINUATION_PROMPT), true);
+  } finally {
+    await harness.dispose();
   }
 });
