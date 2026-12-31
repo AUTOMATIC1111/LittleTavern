@@ -639,7 +639,8 @@ export const api = Object.freeze({
      * Run the core continuation operation on a message. Materializes a new
      * swipe from the active swipe, streams the continuation into a draft, and
      * commits the completed swipe atomically. On abort, error, or empty output
-     * the live message is left unchanged.
+     * the live message is left unchanged. A normal empty completion resolves
+     * null without error; token limit and backend errors still reject.
      * @param {number} index Message index.
      * @param {{source?: string, cut?: {round: number, segment: number}, tokenReroll?: {roundIndex: number, segmentIndex: number, tokenIndex: number, replacementToken: Object|string}, scroll?: boolean}} [options]
      * @returns {Promise<Object|null>}

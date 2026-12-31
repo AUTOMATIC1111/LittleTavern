@@ -192,6 +192,30 @@ test('reports an error when a reply has no visible content', async () => {
   }
 });
 
+test('reports an empty reply when normal generation completes without content', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'done', finishReason: 'stop' }
+  ]));
+
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.messages = [userMessageFixture('Hello.', { name: 'Master' })];
+
+    await app.generateReply();
+    await harness.settle();
+
+    assert.equal(app.messages.length, 1);
+    assert.equal(app.chatRequestError?.title, 'Empty reply');
+    assert.equal(app.chatRequestError?.message, 'The model returned an empty reply.');
+    assert.equal(app.isGenerating, false);
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('runs inline tools during generation and keeps the call in history', async () => {
   const executions = [];
   const unregister = registerTool({

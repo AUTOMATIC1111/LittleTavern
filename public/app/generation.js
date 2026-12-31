@@ -102,10 +102,12 @@ function generationMetaFor(generationState, continuation, emptyInput = false) {
 
 function emptyReplyError(generationState) {
   const finishReason = generationState.finishReason;
+  const normalCompletion = finishReason === null || finishReason === undefined || finishReason === 'stop';
   const error = new Error(finishReason === 'length'
     ? 'The model used its token limit before producing a visible reply.'
     : 'The model returned an empty reply.');
   error.title = finishReason === 'length' ? 'Token limit' : 'Empty reply';
+  error.emptyCompletion = normalCompletion;
   return error;
 }
 
@@ -729,7 +731,7 @@ async function performContinueMessage(app, index, options = {}, outcome = { ran:
     }
   });
   previewCanonical = session.canonical;
-  const { controller, generationState, canonical, inlineParts, removeCancel } = session;
+  const { generationState, canonical, inlineParts, removeCancel } = session;
   beginActivity('continuation', { slow: true });
   app.isGenerating = true;
   app.streamingSettled = true;
@@ -822,7 +824,7 @@ async function performContinueMessage(app, index, options = {}, outcome = { ran:
     return swipe;
   } catch (error) {
     clearPreview();
-    outcome.canceled = error?.name === 'AbortError' || controller.signal.aborted;
+    outcome.canceled = error?.name === 'AbortError';
     if (error?.status !== 409) {
       if (pendingDiagnosticRef) {
         removePendingDiagnostic(app, pendingDiagnosticRef);
@@ -831,7 +833,7 @@ async function performContinueMessage(app, index, options = {}, outcome = { ran:
       await deleteUploadedImages(app, uploadedIds, 'Failed to remove unused continuation image');
       uploadedIds = [];
     }
-    if (!outcome.canceled) throw error;
+    if (!outcome.canceled && error?.emptyCompletion !== true) throw error;
     return null;
   } finally {
     removeCancel?.();
@@ -1086,10 +1088,11 @@ export const generationMethods = {
   async continueMessage(index, options = {}) {
     const outcome = { ran: false, canceled: false };
     let failure = null;
+    let result = null;
     try {
       await runExclusiveChatAction(this, { scope: 'writeThrow' }, async () => {
         outcome.ran = true;
-        await performContinueMessage(this, index, options, outcome);
+        result = await performContinueMessage(this, index, options, outcome);
       });
     } catch (error) {
       failure = error;
@@ -1100,5 +1103,6 @@ export const generationMethods = {
       });
     }
     if (failure) throw failure;
+    return result;
   },
 };

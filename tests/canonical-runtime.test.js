@@ -344,9 +344,89 @@ test('an empty continuation reply leaves the existing chat unchanged', async () 
     assert.equal(app.messages[0].swipes.length, 1);
     assert.equal(app.messages[0].activeSwipeId, 's_empty');
     assert.equal(messageDisplayText(app.messages[0]), 'Hello.');
+    assert.equal(app.activeToasts.some(item => item.type === 'error'), false);
   } finally {
     await handle.close();
     await harness.dispose();
+  }
+});
+
+test('empty continuation of a fully written user message resolves without an error', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'done', finishReason: 'stop' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.messages = [userMessageFixture('This message is already complete.', { name: 'Master' })];
+
+    const result = await app.continueMessage(0, { source: 'continue' });
+    await harness.settle();
+
+    assert.equal(result, null);
+    assert.equal(app.chatRequestError, null);
+    assert.equal(app.messages.length, 1);
+    assert.equal(app.messages[0].swipes.length, 1);
+    assert.equal(messageDisplayText(app.messages[0]), 'This message is already complete.');
+    assert.equal(harness.requests('PUT', '/api/characters/iris/chats/tavern').length, 0);
+  } finally {
+    await harness.dispose();
+  }
+});
+
+test('empty continuation still reports token limit and stream errors', async () => {
+  const env = createBrowserEnvironment();
+  chatRoutes(env);
+  env.route('POST', '/api/generate', () => streamResponse([
+    { type: 'done', finishReason: 'length' }
+  ]));
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = prepareChat(harness);
+    app.messages = [messageFixture({
+      id: 'm_limit',
+      swipes: [{
+        id: 's_limit',
+        speaker: { name: 'Iris' },
+        rounds: [roundFixture({ segments: [textSegment('Hello.', { id: 'seg_limit' })] })]
+      }]
+    })];
+    await assert.rejects(
+      () => app.continueMessage(0, { source: 'continue' }),
+      error => error.title === 'Token limit'
+    );
+    assert.equal(app.messages[0].swipes.length, 1);
+    assert.equal(harness.requests('PUT', '/api/characters/iris/chats/tavern').length, 0);
+  } finally {
+    await harness.dispose();
+  }
+
+  const errorEnv = createBrowserEnvironment();
+  chatRoutes(errorEnv);
+  errorEnv.route('POST', '/api/generate', () => streamResponse([
+    { type: 'error', error: 'backend exploded' }
+  ]));
+  const errorHarness = createAppHarness({ environment: errorEnv, mount: false });
+  try {
+    const app = prepareChat(errorHarness);
+    app.messages = [messageFixture({
+      id: 'm_error',
+      swipes: [{
+        id: 's_error',
+        speaker: { name: 'Iris' },
+        rounds: [roundFixture({ segments: [textSegment('Hello.', { id: 'seg_error' })] })]
+      }]
+    })];
+    await assert.rejects(
+      () => app.continueMessage(0, { source: 'continue' }),
+      /backend exploded/
+    );
+    assert.equal(app.messages[0].swipes.length, 1);
+    assert.equal(errorHarness.requests('PUT', '/api/characters/iris/chats/tavern').length, 0);
+  } finally {
+    await errorHarness.dispose();
   }
 });
 
