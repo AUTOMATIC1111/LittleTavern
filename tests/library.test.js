@@ -773,7 +773,7 @@ test('adds the Tutorial Wisp card from its extension', async () => {
   const stored = await characters.getCharacterCard(starterUser, imported.id);
   assert.equal(stored.name, 'Tutorial Wisp');
   assert.equal(stored.alternate_greetings.length, 2);
-  assert.match(stored.alternate_greetings[1], /^That's it - I only made two/);
+  assert.match(stored.alternate_greetings[1], /^Hey\. HEY! Listen!/);
   assert.doesNotMatch(stored.alternate_greetings[1], /end_chat/);
   assert.match(stored.first_mes, /<tutorial-line>.* -> the right arrow<\/tutorial-line>/);
   assert.match(stored.first_mes, /<end_chat>/);
