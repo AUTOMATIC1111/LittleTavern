@@ -262,7 +262,7 @@ test('registers tutorial tools as core inline tools that never reach prompts', (
   assert.equal(tool.inlineDisplay, true);
   assert.equal(tool.core, true);
   assert.equal(tool.stripFromDisplay, true);
-  assert.equal(tool.stripFromHistory, true);
+  assert.equal(tool.stripFromHistory, undefined);
   assert.equal(typeof tool.component, 'object');
   assert.deepEqual(tool.preview({ spec: '.send -> send' }), { content: '', display: '', data: {} });
   assert.deepEqual(tool.execute({ spec: '.send -> send' }), { content: '', display: '', data: {} });

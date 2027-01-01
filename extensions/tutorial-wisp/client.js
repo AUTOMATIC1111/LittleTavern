@@ -724,7 +724,6 @@ export function setup(api) {
       inlineDisplay: true,
       core: true,
       stripFromDisplay: true,
-      stripFromHistory: true,
       description: 'Underline tutorial text and draw a line to an interface element.',
       summary: 'Draw a tutorial callout from inline text to an interface element.',
       inlineExample: '<tutorial-line>.swipe-nav > .swipe-next -> the right arrow</tutorial-line>',
