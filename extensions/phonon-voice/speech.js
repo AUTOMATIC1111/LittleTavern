@@ -118,7 +118,7 @@ export function speakerSegments(message, participants = [], defaultSpeaker = nul
 
   const rendered = messageRenderParts(message);
   const parts = Array.isArray(rendered) && rendered.length > 0
-    ? rendered.filter(part => part?.type === 'text' || (part?.type === 'tool' && part?.name === 'speaker'))
+    ? rendered.filter(part => part?.type === 'text' || part?.type === 'tool')
     : splitTextOnSpeaker(messageText(message));
   const expanded = [];
   for (const part of parts) {
@@ -146,6 +146,11 @@ export function speakerSegments(message, participants = [], defaultSpeaker = nul
       flush();
       const name = speakerName(part);
       if (name) current = resolve(name) || current;
+      continue;
+    }
+    if (part?.type === 'tool') {
+      const text = typeof options.inlineSpeechText === 'function' ? options.inlineSpeechText(part) : '';
+      if (typeof text === 'string' && text) buffer += text;
       continue;
     }
     if (part?.type === 'text' && typeof part.text === 'string') {

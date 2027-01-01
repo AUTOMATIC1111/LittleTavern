@@ -1,3 +1,5 @@
+import { classForLabel } from '../tab-label.js';
+
 export default {
   name: 'EditTab',
   props: {
@@ -10,13 +12,16 @@ export default {
   computed: {
     resolvedTitle() {
       return this.title || this.label;
+    },
+    tabClass() {
+      return classForLabel('edit-tab', this.label);
     }
   },
   template: `
     <button
       type="button"
       class="selectable edit-tab"
-      :class="{ active }"
+      :class="[tabClass, { active }]"
       role="tab"
       :aria-selected="active"
       :title="resolvedTitle"

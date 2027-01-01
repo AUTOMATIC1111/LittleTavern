@@ -146,6 +146,9 @@ export function registerTool(tool) {
   if (tool.preview !== undefined && typeof tool.preview !== 'function') {
     throw new Error('Tool preview must be a function');
   }
+  if (tool.speechText !== undefined && typeof tool.speechText !== 'function') {
+    throw new Error('Tool speechText must be a function');
+  }
 
   const componentType = typeof tool.component;
   if (tool.component !== undefined && (componentType !== 'object' || !tool.component) && componentType !== 'function') {
@@ -182,6 +185,7 @@ export function registerTool(tool) {
     execute: tool.execute,
     validateResult: tool.validateResult,
     preview: tool.preview,
+    speechText: tool.speechText,
     component: tool.component,
     group,
     hidden: tool.hidden === true,

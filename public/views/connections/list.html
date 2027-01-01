@@ -8,7 +8,7 @@
   </button>
   <nav v-if="providers.length" class="settings-categories">
     <div class="settings-category-group">
-      <button v-for="provider in providers" :key="provider.id" type="button" class="selectable settings-category connection-category" :class="{ active: providerOriginalId === provider.id }" :title="provider.baseUrl" @click="selectProviderConnection(provider)">
+      <button v-for="provider in providers" :key="provider.id" type="button" class="selectable settings-category connection-category" :class="[settingsCategoryClass(provider.id), { active: providerOriginalId === provider.id }]" :title="provider.baseUrl" @click="selectProviderConnection(provider)">
         <span class="connection-category-name">{{ provider.id }}</span>
       </button>
     </div>

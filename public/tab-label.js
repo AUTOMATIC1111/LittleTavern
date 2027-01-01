@@ -16,3 +16,14 @@ export function tabShortClass(label, declared) {
   const text = shortTabLabel(label, declared);
   return text ? `tab-${text.toLowerCase()}` : '';
 }
+
+export function classForLabel(prefix, label) {
+  const base = String(prefix ?? '').trim();
+  const slug = String(label ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return base && slug ? `${base}-${slug}` : '';
+}

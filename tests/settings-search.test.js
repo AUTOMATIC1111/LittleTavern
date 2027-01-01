@@ -33,6 +33,15 @@ function visibleCategories(state) {
   return settings.visibleSettingsCategories.call(state).map(category => category.id);
 }
 
+test('builds settings category classes from labels', () => {
+  const categoryClass = appOptions.methods.settingsCategoryClass;
+  assert.equal(categoryClass('Card export'), 'settings-category-card-export');
+  assert.equal(categoryClass('  User   interface! '), 'settings-category-user-interface');
+  assert.equal(categoryClass('Café'), 'settings-category-cafe');
+  assert.equal(categoryClass(''), '');
+  assert.equal(categoryClass(null), '');
+});
+
 test('matches every search word in any order', () => {
   assert.equal(normalizeSettingsSearch('  Font   Scale '), 'font scale');
   assert.deepEqual(settingsSearchTokens('Font Scale'), ['font', 'scale']);

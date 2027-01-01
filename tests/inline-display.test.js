@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createBrowserEnvironment } from './support/browser-environment.js';
 import { createAppHarness } from './support/app-harness.js';
 import { resetExtensionState } from './support/reset.js';
-import { registerTool } from '../public/extension-core/tools.js';
+import { registerTool, registeredTools } from '../public/extension-core/tools.js';
 import { replaceInlinePlaceholders, inlineSlotMarkup, inlineSlotToken } from '../public/inline-markup.js';
 import InlineToolBody from '../public/components/inline-tool-body.js';
 
@@ -63,6 +63,24 @@ test('uses a per-body nonce in inline slot tokens', () => {
     replaceInlinePlaceholders(`<p>before ${first} after</p>`, [{ token: first, markup, fallback: 'x' }]),
     /data-inline-tool-slot="3-0"/
   );
+});
+
+test('validates optional speechText on registered tools', () => {
+  const tool = {
+    id: 'speech-check',
+    description: 'Checks speech text.',
+    parameters: { type: 'object', properties: {} },
+    execute() {
+      return '';
+    }
+  };
+  assert.throws(() => registerTool({ ...tool, speechText: 'label' }), /Tool speechText must be a function/);
+  const dispose = registerTool({ ...tool, speechText: part => part.name });
+  try {
+    assert.equal(registeredTools.find(item => item.id === 'speech-check').speechText({ name: 'spoken' }), 'spoken');
+  } finally {
+    dispose();
+  }
 });
 
 test('validates and stores inlineDisplay on registered tools', async () => {

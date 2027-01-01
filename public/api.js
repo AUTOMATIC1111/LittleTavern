@@ -212,6 +212,9 @@ import {
  *   result when the macro arguments change without running side effects. When omitted,
  *   an edit keeps the stored result as it was. That is the intended choice for heavy
  *   tools whose calls must not run again after an edit; the user can redo them manually.
+ * @property {(part: Object) => string} [speechText]
+ *   Optional spoken text for this tool part, used by voice extensions for inline
+ *   components that render visible words in the message flow.
  * @property {Object|Function} [component] Vue component that renders this tool part in chat.
  *   Receives a part prop containing name, arguments, result, display, and data.
  * @property {boolean} [inlineDisplay] When true with inline and component, render the

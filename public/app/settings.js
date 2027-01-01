@@ -9,6 +9,7 @@ import { setSystemReduceMotion } from '../motion-preference.js';
 import { characterListStorageKey as characterListKey, lastChatStorageKey as lastChatKey, panelStorageKey as panelKey, readCharacterListPrefs, readLastChat as readLastChatPref, readPanelState, writeCharacterListPrefs, writeLastChat, writePanelState } from '../session-prefs.js';
 import { applySettingsDrafts, registerSettingsDraft, revertSettingsDrafts, settingsDraftsHaveChanges, valueAtPath, valuesEqual } from '../settings-definition.js';
 import { matchedSettingsSearchCategories, settingsPanelSearchText, settingsSearchMatches, settingsSearchState, settingsSearchTokens } from '../settings-search.js';
+import { classForLabel } from '../tab-label.js';
 
 const MONOSPACE_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 const SANS_FONT = "'Noto Sans', system-ui, -apple-system, 'Segoe UI', sans-serif";
@@ -86,6 +87,9 @@ export function uiSettingsPayload(settings) {
 }
 
 export const settingsMethods = {
+  settingsCategoryClass(label) {
+    return classForLabel('settings-category', label);
+  },
   panelStorageKey() {
     return panelKey(this.user);
   },

@@ -742,6 +742,9 @@ export function setup(api) {
         additionalProperties: false
       },
       component: TutorialLineCallout,
+      speechText(part) {
+        return tutorialCalloutFromPart(part).label;
+      },
       preview() {
         return tutorialLineResult();
       },

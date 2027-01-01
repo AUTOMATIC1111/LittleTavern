@@ -446,6 +446,17 @@ export async function createVoiceExtension(api, extension, deps = {}) {
 
     stopPlayback();
     const chat = api.chat.get();
+    const tools = new Map(api.tools.list().map(tool => [tool.name, tool]));
+    const inlineSpeechText = part => {
+      const tool = tools.get(part?.name);
+      if (!tool || typeof tool.speechText !== 'function') return '';
+      try {
+        const text = tool.speechText(part);
+        return typeof text === 'string' ? text : '';
+      } catch {
+        return '';
+      }
+    };
     const segments = speakableSegments(
       message,
       groupParticipants(api.chat.header()),
@@ -453,6 +464,7 @@ export async function createVoiceExtension(api, extension, deps = {}) {
       {
         maxChars: MAX_CHARS,
         userName: chat?.userName,
+        inlineSpeechText,
         stripInline: text => api.tools.stripInline(text)
       }
     );

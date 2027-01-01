@@ -170,6 +170,37 @@ test('splits group messages by speaker tool parts', () => {
   assert.equal(segments[1].text, 'Second line.');
 });
 
+test('reads inline display tool labels between surrounding text', () => {
+  const prefix = 'Click ';
+  const tag = '<tutorial-line>.next -> the right arrow</tutorial-line>';
+  const suffix = ', then continue.';
+  const message = messageFixture({
+    swipes: [{
+      speaker: { id: 'iris', name: 'Iris' },
+      rounds: [{
+        segments: [textSegment(`${prefix}${tag}${suffix}`, { id: 'seg_callout' })],
+        inlineExecutions: [inlineExecutionFixture({
+          id: 'ie_callout',
+          name: 'tutorial-line',
+          arguments: { spec: '.next -> the right arrow' },
+          anchor: {
+            start: { segmentId: 'seg_callout', offset: prefix.length },
+            end: { segmentId: 'seg_callout', offset: prefix.length + tag.length }
+          },
+          stripFromDisplay: true,
+          stripFromHistory: false
+        })]
+      }]
+    }]
+  });
+  const inlineSpeechText = part => (
+    part.name === 'tutorial-line' ? JSON.parse(part.arguments).spec.split('->')[1].trim() : ''
+  );
+  const segments = speakableSegments(message, [], { id: 'iris', name: 'Iris' }, { inlineSpeechText });
+  assert.equal(segments.length, 1);
+  assert.equal(segments[0].text, 'Click the right arrow, then continue.');
+});
+
 test('splits macro speaker tags into character and user turns', () => {
   const message = messageFixture({
     name: 'Iris',

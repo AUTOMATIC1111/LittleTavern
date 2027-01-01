@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { normalizeShortLabel, shortTabLabel, tabShortClass } from '../public/tab-label.js';
+import { classForLabel, normalizeShortLabel, shortTabLabel, tabShortClass } from '../public/tab-label.js';
+import EditTab from '../public/components/edit-tab.js';
 
 test('normalizes declared short labels', () => {
   assert.equal(normalizeShortLabel(' auth '), 'AUTH');
@@ -34,6 +35,15 @@ test('derives tab classes from the shortened text', () => {
   assert.equal(tabShortClass('Settings', 'CFG'), 'tab-cfg');
   assert.equal(tabShortClass('', ''), '');
   assert.equal(tabShortClass(undefined), '');
+});
+
+test('builds label classes for tabs and settings categories', () => {
+  assert.equal(classForLabel('edit-tab', 'Context layout'), 'edit-tab-context-layout');
+  assert.equal(classForLabel('edit-tab', 'Prompt overrides'), 'edit-tab-prompt-overrides');
+  assert.equal(classForLabel('edit-tab', 'Preview'), 'edit-tab-preview');
+  assert.equal(classForLabel('settings-category', 'Card export'), 'settings-category-card-export');
+  assert.equal(classForLabel('edit-tab', ''), '');
+  assert.equal(EditTab.computed.tabClass.call({ label: 'Context layout' }), 'edit-tab-context-layout');
 });
 
 test('every core tab button declares its short label', async () => {
