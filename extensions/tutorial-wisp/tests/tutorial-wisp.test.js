@@ -20,6 +20,7 @@ import { createAppHarness } from '../../../tests/support/app-harness.js';
 import { setupExtensions } from '../../../tests/support/extension-harness.js';
 import { prepareChat } from '../../../tests/support/chat-fixture.js';
 import { createCanonicalGreetingMessage } from '../../../public/greetings.js';
+import { createCanonicalUserMessage } from '../../../public/chat-messages.js';
 import { messageDisplayText, messageToolParts } from '../../../public/message-view.js';
 
 test('parses target and label around the arrow separator', () => {
@@ -264,6 +265,7 @@ test('registers tutorial tools as core inline tools that never reach prompts', (
   assert.equal(tool.stripFromDisplay, true);
   assert.equal(tool.stripFromHistory, undefined);
   assert.equal(typeof tool.component, 'object');
+  assert.equal(tool.component.inheritAttrs, false);
   assert.deepEqual(tool.preview({ spec: '.send -> send' }), { content: '', display: '', data: {} });
   assert.deepEqual(tool.execute({ spec: '.send -> send' }), { content: '', display: '', data: {} });
 });
@@ -295,7 +297,7 @@ test('materializes tutorial pages with callouts and end chat blocking', async ()
   }
 });
 
-test('anchors the single tutorial message beside another tab and flips sides', async () => {
+test('anchors the latest tutorial message beside another tab and flips sides', async () => {
   const harness = createAppHarness({ environment: createBrowserEnvironment(), mount: false });
   const app = prepareChat(harness);
   app.characterCard = { ...app.characterCard, extensions: { little_tavern: { sidebar_anchor: 'left' } } };
@@ -404,7 +406,7 @@ test('validates sidebar anchor api arguments', async () => {
   }
 });
 
-test('anchors only when the chat has exactly one message and the card opts in', async () => {
+test('anchors the latest character message regardless of chat state when the card opts in', async () => {
   const harness = createAppHarness({ environment: createBrowserEnvironment(), mount: false });
   const app = prepareChat(harness);
   app.characterCard = { ...app.characterCard, extensions: { little_tavern: { sidebar_anchor: 'left' } } };
@@ -413,15 +415,31 @@ test('anchors only when the chat has exactly one message and the card opts in', 
     { id: 'tool-endchat' }
   ]);
   try {
-    const tutorial = createCanonicalGreetingMessage('Tutorial Wisp', [
+    const first = createCanonicalGreetingMessage('Tutorial Wisp', [
       'Keep the tutorial visible.'
     ], { id: 'tutorial-wisp', name: 'Tutorial Wisp' }, { inlineTools: app.inlineTools });
-    const plain = createCanonicalGreetingMessage('Tutorial Wisp', ['Just a message.'], { id: 'tutorial-wisp', name: 'Tutorial Wisp' }, { inlineTools: app.inlineTools });
-    app.messages = [tutorial, plain];
+    const second = createCanonicalGreetingMessage('Tutorial Wisp', [
+      'Latest tutorial message.'
+    ], { id: 'tutorial-wisp', name: 'Tutorial Wisp' }, { inlineTools: app.inlineTools });
+    const userMessage = createCanonicalUserMessage('Hello there.');
+    app.messages = [first, second, userMessage];
     app.activeTab = 'connections';
     extensions.byId('tutorial-wisp').api.events.emit('tabChanged', { tab: 'connections', previousTab: 'chat' });
+    assert.ok(app.sidebarAnchor);
+    assert.equal(app.sidebarAnchor.props.index, 1);
+    assert.equal(app.sidebarAnchor.props.message.id, second.id);
+
+    app.selectedChat = { ...app.selectedChat, draft: true };
+    app.messages = [first, userMessage];
+    extensions.byId('tutorial-wisp').api.events.emit('messagesChanged', { source: 'test', messages: app.messages, chat: app.chatInfo() });
+    assert.equal(app.sidebarAnchor.props.index, 0);
+    assert.equal(app.sidebarAnchor.props.message.id, first.id);
+
+    app.messages = [userMessage];
+    extensions.byId('tutorial-wisp').api.events.emit('messagesChanged', { source: 'test', messages: app.messages, chat: app.chatInfo() });
     assert.equal(app.sidebarAnchor, null);
-    app.messages = [tutorial];
+
+    app.messages = [first];
     extensions.byId('tutorial-wisp').api.events.emit('messagesChanged', { source: 'test', messages: app.messages, chat: app.chatInfo() });
     assert.ok(app.sidebarAnchor);
     app.characterCard = { ...app.characterCard, extensions: {} };

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { normalizeShortLabel, shortTabLabel } from '../public/tab-label.js';
+import { normalizeShortLabel, shortTabLabel, tabShortClass } from '../public/tab-label.js';
 
 test('normalizes declared short labels', () => {
   assert.equal(normalizeShortLabel(' auth '), 'AUTH');
@@ -25,6 +25,15 @@ test('declared short labels win over the fallback', () => {
   assert.equal(shortTabLabel('Message branch'), 'MESSA');
   assert.equal(shortTabLabel('  '), '');
   assert.equal(shortTabLabel(undefined), '');
+});
+
+test('derives tab classes from the shortened text', () => {
+  assert.equal(tabShortClass('Connections', 'CONN'), 'tab-conn');
+  assert.equal(tabShortClass('Connections', ' conn '), 'tab-conn');
+  assert.equal(tabShortClass('Context builder'), 'tab-conte');
+  assert.equal(tabShortClass('Settings', 'CFG'), 'tab-cfg');
+  assert.equal(tabShortClass('', ''), '');
+  assert.equal(tabShortClass(undefined), '');
 });
 
 test('every core tab button declares its short label', async () => {

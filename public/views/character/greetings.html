@@ -58,19 +58,22 @@
               <button type="button" class="field-count greeting-count" :class="{ 'field-count-refine': characterFieldCountCanRefine('greeting') }" :disabled="!characterFieldCountCanRefine('greeting')" :title="characterFieldCountCanRefine('greeting') ? 'Click for an exact count' : null" @click.prevent.stop="refineCharacterFieldCount('greeting')">{{ characterFieldCount('greeting') }}</button>
             </template>
           </header>
-          <template v-for="(part, partIndex) in segment.parts" :key="partIndex">
+          <template v-for="(row, rowIndex) in inlineDisplayRows(segment.parts, null, 0)" :key="rowIndex">
+            <div v-if="row.type === 'flow'" class="greeting-edit-surface greeting-preview-flow" @mousedown.prevent @click="startGreetingEdit($event, segment)">
+              <inline-tool-body :items="row.items" :message="null" :index="0" :preview="true" :substitute="false" :resolve-asset-image="segment.resolveAssetImage"></inline-tool-body>
+            </div>
             <component
-              v-if="part.type === 'tool' && greetingPreviewToolBody(part)"
-              :is="greetingPreviewToolBody(part)"
-              :part="part"
-              :part-index="partIndex"
+              v-else-if="row.part.type === 'tool' && greetingPreviewToolBody(row.part)"
+              :is="greetingPreviewToolBody(row.part)"
+              :part="row.part"
+              :part-index="row.partIndex"
               :preview="true"
               :message="null"
               :index="0"
               :message-number="0"
               class="greeting-preview-tool"
             ></component>
-            <div v-else-if="part.type === 'text'" class="markdown-content message-body greeting-edit-surface" v-markdown-html="part.html" @mousedown.prevent @click="startGreetingEdit($event, segment)"></div>
+            <div v-else-if="row.part.type === 'text'" class="markdown-content message-body greeting-edit-surface" v-markdown-html="row.part.html" @mousedown.prevent @click="startGreetingEdit($event, segment)"></div>
           </template>
         </div>
       </template>

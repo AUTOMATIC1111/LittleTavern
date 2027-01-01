@@ -1,4 +1,4 @@
-import { shortTabLabel } from '../tab-label.js';
+import { shortTabLabel, tabShortClass } from '../tab-label.js';
 
 export default {
   name: 'TabButton',
@@ -17,6 +17,9 @@ export default {
     text() {
       return shortTabLabel(this.label, this.shortLabel);
     },
+    shortClass() {
+      return tabShortClass(this.label, this.shortLabel);
+    },
     resolvedTitle() {
       return this.title || this.label;
     }
@@ -25,7 +28,7 @@ export default {
     <button
       type="button"
       class="selectable tab"
-      :class="{ active }"
+      :class="[shortClass, { active }]"
       :role="pressed || expanded !== null ? null : 'tab'"
       :aria-selected="!pressed && expanded === null ? active : null"
       :aria-pressed="pressed ? active : null"

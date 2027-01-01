@@ -141,6 +141,22 @@ test('app settings catalog and layout change only the draft', async () => {
   }
 });
 
+test('app derives tab classes from each tab short label', async () => {
+  const harness = createAppHarness({ mount: false });
+  const app = harness.app;
+  app.user = user;
+  try {
+    const byId = id => app.tabCatalog.find(row => row.id === id);
+    assert.equal(app.topbarTabClass(byId('connections')), 'tab-conn');
+    assert.equal(app.topbarTabClass(byId('context-builder')), 'tab-cntx');
+    assert.equal(app.topbarTabClass(byId('settings')), 'tab-cfg');
+    assert.equal(app.topbarTabClass(byId('personas')), 'tab-pers');
+    assert.equal(app.topbarTabClass(null), '');
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('app hides a tab and falls back from an active hidden main tab', async () => {
   const harness = createAppHarness({ mount: false });
   const app = harness.app;

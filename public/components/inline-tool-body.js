@@ -25,7 +25,9 @@ export default {
     message: { type: Object, default: null },
     index: { type: Number, default: 0 },
     preview: { type: Boolean, default: false },
-    streaming: { type: Boolean, default: false }
+    streaming: { type: Boolean, default: false },
+    substitute: { type: Boolean, default: true },
+    resolveAssetImage: { type: Function, default: null }
   },
   data() {
     return {
@@ -67,15 +69,12 @@ export default {
         });
         source += token;
       });
-      let visible = visibleInlineToolText(
-        app.substituteNames(source, this.message),
-        app.inlineTools,
-        { final: !this.streaming }
-      );
+      const resolvedSource = this.substitute === false ? source : app.substituteNames(source, this.message);
+      let visible = visibleInlineToolText(resolvedSource, app.inlineTools, { final: !this.streaming });
       if (!this.streaming) visible = stripLeadingBlankLines(visible);
-      const rendered = app.renderMarkdown(visible, {
-        resolveAssetImage: !this.streaming && this.message ? app.messageAssetImageResolver(this.message) : null
-      });
+      const resolveAssetImage = this.resolveAssetImage
+        || (!this.streaming && this.message ? app.messageAssetImageResolver(this.message) : null);
+      const rendered = app.renderMarkdown(visible, { resolveAssetImage });
       const html = replaceInlinePlaceholders(rendered, slots.map(slot => ({
         token: slot.token,
         markup: inlineSlotMarkup(slot.slotId),

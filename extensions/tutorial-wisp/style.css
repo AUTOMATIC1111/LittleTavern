@@ -70,7 +70,7 @@ html.tavern-panes-baked .workspace .sidebar-anchor:has(.tutorial-anchor-panel)::
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 1.5rem 0.85rem 0.85rem;
+  padding: max(1.5rem, 20px) max(0.85rem, 20px) max(0.85rem, 20px);
 }
 
 .tutorial-anchor-frame {

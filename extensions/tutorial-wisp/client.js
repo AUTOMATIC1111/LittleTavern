@@ -496,6 +496,7 @@ function disposeAllCallouts() {
 
 export const TutorialLineCallout = {
   name: 'TutorialLineCallout',
+  inheritAttrs: false,
   props: ['part'],
   computed: {
     callout() {
@@ -569,13 +570,15 @@ export function setup(api) {
   }
 
   function currentMessageAnchor() {
-    const messages = api.messages.get();
-    if (messages.length !== 1) return null;
-    const message = messages[0];
-    if (!message) return null;
     const side = tutorialSidebarAnchorSide(api.chat.character());
     if (!side) return null;
-    return { message, side, index: 0 };
+    const messages = api.messages.get();
+    if (!Array.isArray(messages)) return null;
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      const message = messages[index];
+      if (message?.role === 'assistant') return { message, side, index };
+    }
+    return null;
   }
 
   const TutorialAnchorPanel = {

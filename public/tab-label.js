@@ -11,3 +11,8 @@ export function shortTabLabel(label, declared) {
   if (short) return short;
   return String(label ?? '').trim().slice(0, 5).toUpperCase();
 }
+
+export function tabShortClass(label, declared) {
+  const text = shortTabLabel(label, declared);
+  return text ? `tab-${text.toLowerCase()}` : '';
+}

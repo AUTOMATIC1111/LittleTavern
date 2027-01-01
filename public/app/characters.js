@@ -1492,8 +1492,9 @@ export const charactersComputed = {
       const renderedParts = [];
       for (const part of segment.parts) {
         if (part?.type === 'text') {
-          const html = this.renderMarkdown(substitute(part.text, name, this.activeUserName), { resolveAssetImage });
-          if (html) renderedParts.push({ type: 'text', html });
+          const text = substitute(part.text, name, this.activeUserName);
+          const html = this.renderMarkdown(text, { resolveAssetImage });
+          if (html) renderedParts.push({ type: 'text', text, html });
           continue;
         }
         if (part?.type === 'tool' && part.inline === true && part.name !== 'speaker') {
@@ -1514,6 +1515,7 @@ export const charactersComputed = {
         initial: this.initial(speakerName),
         html,
         parts: renderedParts,
+        resolveAssetImage,
         text,
         rawText: raw.slice(rawStart, rawEnd),
         rawStart

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAppHarness } from './support/app-harness.js';
 import { registerTool } from '../public/extension-core/tools.js';
+import InlineToolBody from '../public/components/inline-tool-body.js';
 
 function prepareGreeting(app, greeting) {
   app.selectedCharacter = { id: 'iris', name: 'Iris', hasAvatar: false, avatarUrl: null };
@@ -133,6 +134,68 @@ test('renders visible inline macros in greeting previews and hides hidden tools'
   } finally {
     unregisterHidden();
     unregisterStamp();
+    await harness.dispose();
+  }
+});
+
+test('groups inline display greeting tools with adjacent text into one inline flow', async () => {
+  const harness = createAppHarness({ mount: false });
+  const echoComponent = {
+    props: ['part', 'preview'],
+    template: '<span class="echo-preview">{{ part.display }}</span>'
+  };
+  const unregisterEcho = registerTool({
+    id: 'inline-echo',
+    name: 'inline-echo',
+    inline: true,
+    inlineDisplay: true,
+    description: 'Show an inline greeting label.',
+    component: echoComponent,
+    parameters: {
+      type: 'object',
+      properties: { content: { type: 'string' } },
+      required: ['content'],
+      additionalProperties: false
+    },
+    preview(args) {
+      return { display: args.content };
+    },
+    execute() {
+      return '';
+    }
+  });
+  try {
+    const app = harness.app;
+    prepareGreeting(app, 'Before <inline-echo>middle</inline-echo> after.');
+    const segments = app.greetingPreviewSegments;
+    assert.equal(segments.length, 1);
+    assert.deepEqual(segments[0].parts.map(part => part.type), ['text', 'tool', 'text']);
+    assert.ok(app.greetingPreviewToolBody(segments[0].parts[1]));
+    const rows = app.inlineDisplayRows(segments[0].parts, null, 0);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].type, 'flow');
+    assert.deepEqual(rows[0].items.map(item => item.part.type), ['text', 'tool', 'text']);
+    assert.equal(rows[0].items[1].part.name, 'inline-echo');
+    const flow = InlineToolBody.computed.flow.call({
+      $root: app,
+      items: rows[0].items,
+      message: null,
+      index: 0,
+      streaming: false,
+      preview: true,
+      substitute: false,
+      resolveAssetImage: segments[0].resolveAssetImage,
+      bodyInstanceId: 1,
+      bodySlotNonce: 'greeting',
+      slotIds: new Map(),
+      slotIdFor: InlineToolBody.methods.slotIdFor
+    });
+    assert.equal(flow.slots.length, 1);
+    assert.match(flow.html, /Before/);
+    assert.match(flow.html, /after\./);
+    assert.match(flow.html, /data-inline-tool-slot=/);
+  } finally {
+    unregisterEcho();
     await harness.dispose();
   }
 });

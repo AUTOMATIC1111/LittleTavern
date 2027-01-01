@@ -1,5 +1,5 @@
 <div v-if="panelMenuOpen" class="topbar-panel-menu" :class="{ 'topbar-panel-menu-left': dropdownPlacement === 'left' }" role="group" aria-label="Tabs">
-  <button v-for="tab in dropdownTabs" :key="tab.id" type="button" class="topbar-panel-menu-item" :class="{ active: topbarTabActive(tab) }" @click="selectTopbarTab(tab); closePanelMenu()">
+  <button v-for="tab in dropdownTabs" :key="tab.id" type="button" class="topbar-panel-menu-item" :class="[topbarTabClass(tab), { active: topbarTabActive(tab) }]" @click="selectTopbarTab(tab); closePanelMenu()">
     <span v-if="tab.icon" class="icon" :class="tab.icon" aria-hidden="true"></span>
     <span class="topbar-panel-menu-label">{{ tab.label }}</span>
   </button>

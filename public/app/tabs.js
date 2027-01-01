@@ -1,4 +1,5 @@
 import { moveItem } from '../primitives.js';
+import { tabShortClass } from '../tab-label.js';
 import { TAB_PLACEMENTS, buildTabCatalog, resolveTopbarTabs, tabLayoutFromRows, tabPlacementOptions as getTabPlacementOptions } from '../extension-core/tabs.js';
 
 function emptyLayout() {
@@ -38,6 +39,9 @@ export const tabsMethods = {
     if (tab.accessibleLabel) return tab.accessibleLabel;
     if (tab.origin !== 'main') return tab.label;
     return '';
+  },
+  topbarTabClass(tab) {
+    return tab ? tabShortClass(tab.label, tab.shortLabel) : '';
   },
   selectTopbarTab(tab) {
     if (!tab) return;
