@@ -268,10 +268,46 @@ function lerpPoint(from, to, amount) {
   };
 }
 
-export function connectorStubGeometry(geometry, fraction = 0.25) {
+function cubicPoint(curve, amount) {
+  const inverse = 1 - amount;
+  const startWeight = inverse * inverse * inverse;
+  const firstControlWeight = 3 * inverse * inverse * amount;
+  const secondControlWeight = 3 * inverse * amount * amount;
+  const endWeight = amount * amount * amount;
+  return {
+    x: curve.start.x * startWeight + curve.control1.x * firstControlWeight
+      + curve.control2.x * secondControlWeight + curve.end.x * endWeight,
+    y: curve.start.y * startWeight + curve.control1.y * firstControlWeight
+      + curve.control2.y * secondControlWeight + curve.end.y * endWeight
+  };
+}
+
+function connectorStubAmount(connector, maxLength) {
+  const samples = 64;
+  let previous = connector.start;
+  let previousAmount = 0;
+  let previousLength = 0;
+  for (let index = 1; index <= samples; index += 1) {
+    const amount = index / samples;
+    const point = cubicPoint(connector, amount);
+    const length = previousLength + Math.hypot(point.x - previous.x, point.y - previous.y);
+    if (length >= maxLength) {
+      const span = length - previousLength;
+      const ratio = span > 0 ? (maxLength - previousLength) / span : 0;
+      return previousAmount + (amount - previousAmount) * Math.max(0, Math.min(1, ratio));
+    }
+    previous = point;
+    previousAmount = amount;
+    previousLength = length;
+  }
+  return 1;
+}
+
+export function connectorStubGeometry(geometry, maxLength = 32) {
   const connector = geometry?.connector;
   if (!connector) return null;
-  const amount = Number.isFinite(fraction) ? Math.max(0, Math.min(1, fraction)) : 0.25;
+  const limit = Number.isFinite(maxLength) ? Math.max(0, maxLength) : 32;
+  const amount = connectorStubAmount(connector, limit);
   const firstControl = lerpPoint(connector.start, connector.control1, amount);
   const middleControl = lerpPoint(connector.control1, connector.control2, amount);
   const lastControl = lerpPoint(connector.control2, connector.end, amount);
@@ -365,7 +401,7 @@ export function calloutMarkup(geometry, options = {}) {
   const seed = Number.isFinite(options.seed) ? options.seed : 1;
   const active = options.active !== false;
   const underline = underlinePathData(geometry);
-  const connectorGeometry = active ? geometry.connector : connectorStubGeometry(geometry, 0.25);
+  const connectorGeometry = active ? geometry.connector : connectorStubGeometry(geometry, 32);
   const connector = active ? connectorPathData(geometry) : curvePathData(connectorGeometry);
   const ring = active && geometry.ring ? handDrawnRingPath(geometry.ring, seed) : '';
   const gradient = connectorGeometry

@@ -207,9 +207,19 @@ test('renders faded connector, arrow, and irregular ring markup', () => {
   assert.match(markup, /class="tutorial-wisp-stroke tutorial-wisp-ring" d="M [^"]+ C /);
   assert.match(markup, /class="tutorial-wisp-arrow" d="M [^"]+ L [^"]+ L [^"]+"/);
   assert.doesNotMatch(markup, /tutorial-wisp-arrow" d="[^"]+ Z"/);
-  const stub = connectorStubGeometry(geometry, 0.25);
+  const stub = connectorStubGeometry(geometry, 32);
   assert.deepEqual(stub.start, geometry.connector.start);
   assert.notDeepEqual(stub.end, geometry.connector.end);
+  assert.ok(Math.hypot(stub.end.x - stub.start.x, stub.end.y - stub.start.y) <= 32.01);
+  const shortConnector = {
+    connector: {
+      start: { x: 0, y: 0 },
+      control1: { x: 5, y: 0 },
+      control2: { x: 10, y: 0 },
+      end: { x: 12, y: 0 }
+    }
+  };
+  assert.deepEqual(connectorStubGeometry(shortConnector, 32), shortConnector.connector);
   const inactive = calloutMarkup(geometry, { id: 'line-two', seed: 7, active: false });
   assert.doesNotMatch(inactive, /tutorial-wisp-ring/);
   assert.doesNotMatch(inactive, /tutorial-wisp-arrow/);
