@@ -1,4 +1,4 @@
-<div v-if="settingsPanelRendered('tabs')" v-show="settingsPanelShown('tabs')" data-settings-category="tabs" class="settings-options">
+<div v-if="settingsPanelRendered('tabs')" v-show="settingsPanelShown('tabs')" data-settings-category="tabs" class="settings-options" :class="settingsOptionsClass('tabs')">
   <settings-fields :settings="coreSettingsController" category="tabs"></settings-fields>
   <settings-field label="Top tabs">
     <small class="placement-legend">

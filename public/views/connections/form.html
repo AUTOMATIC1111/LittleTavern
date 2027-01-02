@@ -21,7 +21,7 @@
     </div>
   </header>
 
-  <div class="settings-options">
+  <div class="settings-options settings-options-connection">
     <settings-field tag="label" label="Connection id">
       <input v-model.trim="providerForm.id" type="text" maxlength="32" :readonly="providerOriginalId !== null" aria-label="Connection id" required>
     </settings-field>
@@ -119,7 +119,7 @@
     </template>
   </div>
 
-  <div class="settings-options">
+  <div class="settings-options settings-options-context-transformation">
     <button type="button" class="ui-card settings-field-head connection-toggle" :aria-expanded="providerContextOpen" @click="providerContextOpen = !providerContextOpen">
       <span>Context transformation</span>
       <span class="settings-field-tail">
@@ -138,7 +138,7 @@
     </template>
   </div>
 
-  <div class="settings-options">
+  <div class="settings-options settings-options-request-parameters">
     <button type="button" class="ui-card settings-field-head connection-toggle" :aria-expanded="providerParametersOpen" @click="providerParametersOpen = !providerParametersOpen">
       <span>Request parameters</span>
       <span class="settings-field-tail">
@@ -150,12 +150,13 @@
 
     <template v-if="providerParametersOpen">
       <template v-for="group in providerParameterGroups" :key="group.name">
-        <div class="ui-card connection-frame-label">
+        <div class="ui-card connection-frame-label" :class="connectionParameterGroupClass(group)">
           <span class="section-heading">{{ group.name }}</span>
         </div>
         <settings-field
           v-for="field in group.fields"
           :key="field.name"
+          :class="connectionParameterClass(field)"
           tag="label"
           :label="field.label"
           :description="field.description || ''"
@@ -174,6 +175,7 @@
       </template>
 
       <settings-field
+        :class="connectionParameterClass(extraParametersField)"
         tag="label"
         label="Extra parameters"
         :description="providerExtraDroppedKeys.length ? 'Declared parameters use their own fields: ' + providerExtraDroppedKeys.join(', ') + '.' : 'Parameters not declared by the backend, as a JSON object.'"

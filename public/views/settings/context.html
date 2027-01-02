@@ -1,4 +1,4 @@
-<div v-if="settingsPanelRendered('context')" v-show="settingsPanelShown('context')" data-settings-category="context" class="settings-options">
+<div v-if="settingsPanelRendered('context')" v-show="settingsPanelShown('context')" data-settings-category="context" class="settings-options" :class="settingsOptionsClass('context')">
   <settings-fields :settings="coreSettingsController" category="context"></settings-fields>
   <p v-if="contextError" class="error">{{ contextError }}</p>
   <extension-settings-panel v-for="panel in extensionSettingsPanelsIn('context')" :key="panel.id" :panel="panel"></extension-settings-panel>

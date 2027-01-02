@@ -1,4 +1,4 @@
-<div v-if="settingsPanelRendered('profile')" v-show="settingsPanelShown('profile')" data-settings-category="profile" class="settings-options">
+<div v-if="settingsPanelRendered('profile')" v-show="settingsPanelShown('profile')" data-settings-category="profile" class="settings-options" :class="settingsOptionsClass('profile')">
   <settings-field label="Password" description="Profiles without a password open with one click. Setting a password asks for it when selected and signs out other browsers." :changed="profilePasswordChanged">
     <template #head>
       <span class="muted">{{ profilePasswordStatus }}</span>

@@ -5,6 +5,7 @@ import { normalizeMergeSettings } from '../merge-settings.js';
 import { providerBaseUrlOptions } from '../provider-base-urls.js';
 import { providerModelSourceKey as modelSourceKey } from '../provider-model-source.js';
 import { quickParamPinId } from '../settings.js';
+import { classForLabel } from '../tab-label.js';
 import { cloneParameters, extractExtraParameters, parametersObject } from '../request-parameters.js';
 import { createSettingsController, valuesEqual } from '../settings-controller.js';
 import { TIMEOUT_DEFAULT_SECONDS, timeoutMsFromField, timeoutSecondsFromMs } from '../provider-timeout.js';
@@ -24,6 +25,12 @@ function resetProviderEditorState(vm) {
 }
 
 export const providersMethods = {
+  connectionParameterClass(field) {
+    return classForLabel('connection-parameter', field?.name || field?.label || '');
+  },
+  connectionParameterGroupClass(group) {
+    return classForLabel('connection-parameter-group', group?.name || '');
+  },
   providerParamsChanged(raw, stored) {
     return paramsChanged(raw, stored);
   },

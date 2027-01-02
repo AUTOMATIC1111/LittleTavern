@@ -1,3 +1,3 @@
-<div v-if="settingsPanelRendered('characters')" v-show="settingsPanelShown('characters')" data-settings-category="characters" class="settings-options">
+<div v-if="settingsPanelRendered('characters')" v-show="settingsPanelShown('characters')" data-settings-category="characters" class="settings-options" :class="settingsOptionsClass('characters')">
   <settings-fields :settings="coreSettingsController" category="characters"></settings-fields>
 </div>

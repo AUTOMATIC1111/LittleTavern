@@ -47,6 +47,32 @@ function registerStatsTools() {
   });
 }
 
+test('builds identifying classes for tool groups', async () => {
+  registerStatsTools();
+  registerTool({
+    id: 'web_search',
+    name: 'web_search',
+    description: 'Search the web.',
+    parameters: { type: 'object', properties: {} },
+    execute() {
+      return { content: 'ok' };
+    }
+  });
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = harness.app;
+    const stats = app.toolGroups.find(group => group.id === 'group:stats');
+    const roll = app.toolGroups.find(group => group.id === 'tool:roll');
+    const webSearch = app.toolGroups.find(group => group.id === 'tool:web_search');
+    assert.equal(app.toolGroupClass(stats), 'tool-group-stats');
+    assert.equal(app.toolGroupClass(roll), 'tool-group-roll');
+    assert.equal(app.toolGroupClass(webSearch), 'tool-group-web-search');
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('derives tool group selection from global state and character overrides', async () => {
   registerStatsTools();
   const env = createBrowserEnvironment();

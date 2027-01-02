@@ -1,4 +1,4 @@
-<div v-if="settingsPanelRendered('shortcuts')" v-show="settingsPanelShown('shortcuts')" data-settings-category="shortcuts" class="settings-options">
+<div v-if="settingsPanelRendered('shortcuts')" v-show="settingsPanelShown('shortcuts')" data-settings-category="shortcuts" class="settings-options" :class="settingsOptionsClass('shortcuts')">
   <settings-field label="Shortcuts">
     <div class="shortcut-head">
       <small>Click a binding and press the keys to record it. Esc cancels, Backspace removes it. A key can appear more than once; the first shortcut listed with it wins.</small>

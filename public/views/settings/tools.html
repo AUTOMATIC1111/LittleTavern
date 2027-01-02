@@ -1,3 +1,3 @@
-<div v-if="settingsPanelRendered('tools')" v-show="settingsPanelShown('tools')" data-settings-category="tools" class="settings-options">
+<div v-if="settingsPanelRendered('tools')" v-show="settingsPanelShown('tools')" data-settings-category="tools" class="settings-options" :class="settingsOptionsClass('tools')">
   <settings-fields :settings="coreSettingsController" category="tools"></settings-fields>
 </div>

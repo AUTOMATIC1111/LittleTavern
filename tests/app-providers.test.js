@@ -65,6 +65,19 @@ function wait(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+test('builds identifying classes for connection request parameters', async () => {
+  const harness = createAppHarness({ environment: createBrowserEnvironment(), mount: false });
+  try {
+    const app = harness.app;
+    assert.equal(app.connectionParameterClass({ name: 'temperature', label: 'Temperature' }), 'connection-parameter-temperature');
+    assert.equal(app.connectionParameterClass({ name: 'top_p', label: 'Top P' }), 'connection-parameter-top-p');
+    assert.equal(app.connectionParameterClass({ name: '__extra', label: 'Extra parameters' }), 'connection-parameter-extra');
+    assert.equal(app.connectionParameterGroupClass({ name: 'Sampling' }), 'connection-parameter-group-sampling');
+  } finally {
+    await harness.dispose();
+  }
+});
+
 test('selecting a connection makes it active without an explicit activate action', async () => {
   const harness = createAppHarness({ environment: providerEnvironment(), mount: false });
   try {

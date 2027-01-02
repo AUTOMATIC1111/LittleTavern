@@ -1,4 +1,4 @@
-<div v-if="settingsPanelRendered('buttons')" v-show="settingsPanelShown('buttons')" data-settings-category="buttons" class="settings-options">
+<div v-if="settingsPanelRendered('buttons')" v-show="settingsPanelShown('buttons')" data-settings-category="buttons" class="settings-options" :class="settingsOptionsClass('buttons')">
   <settings-fields :settings="coreSettingsController" category="buttons"></settings-fields>
   <settings-field label="Message buttons">
     <small class="placement-legend">

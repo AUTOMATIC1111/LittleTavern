@@ -2,7 +2,7 @@
   <div class="tab-scroll">
     <p v-if="toolSupportNote" class="muted tool-text-provider-note">{{ toolSupportNote }}</p>
     <div v-if="toolGroups.length" class="extension-list">
-      <div v-for="group in toolGroups" :key="group.id" class="option-card extension-item tool-group-item" :class="{ 'extension-group': group.grouped, 'tool-unavailable': !group.grouped && !group.inline && !toolRuntimeSupport.supported }" :title="!group.grouped && !group.inline && !toolRuntimeSupport.supported ? toolRuntimeSupport.reason : null">
+      <div v-for="group in toolGroups" :key="group.id" class="option-card extension-item tool-group-item" :class="[toolGroupClass(group), { 'extension-group': group.grouped, 'tool-unavailable': !group.grouped && !group.inline && !toolRuntimeSupport.supported }]" :title="!group.grouped && !group.inline && !toolRuntimeSupport.supported ? toolRuntimeSupport.reason : null">
         <div class="tool-group-head">
           <span class="extension-name">{{ group.name }}<span v-if="group.inline" class="inline-macro-icon" :title="inlineMacroTooltip" :aria-label="inlineMacroTooltip"></span><span v-if="!group.grouped" class="tool-detail-pills">
             <button type="button" class="tool-pill" :class="{ active: toolDetailsOpen['definitions:' + group.tools[0].id] }" :aria-expanded="Boolean(toolDetailsOpen['definitions:' + group.tools[0].id])" @click="toggleToolDetails(group.tools[0].id, 'definitions')">Definitions</button>

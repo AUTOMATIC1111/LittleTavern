@@ -90,6 +90,11 @@ export const settingsMethods = {
   settingsCategoryClass(label) {
     return classForLabel('settings-category', label);
   },
+  settingsOptionsClass(categoryId) {
+    const categories = Array.isArray(this.allSettingsCategories) ? this.allSettingsCategories : [];
+    const category = categories.find(item => item.id === categoryId);
+    return classForLabel('settings-options', category?.label || categoryId);
+  },
   panelStorageKey() {
     return panelKey(this.user);
   },

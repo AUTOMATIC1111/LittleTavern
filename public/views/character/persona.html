@@ -1,8 +1,10 @@
 <div v-show="characterEditTab === 'persona'" class="form-grid">
   <p class="muted persona-help">Personas represent you in chats and prompts.</p>
   <label class="ui-card checkbox" :class="{ 'changed-field': characterFieldChanged('persona') }">
-    <input v-model="characterEditForm.persona" type="checkbox" aria-label="Allow using this card as a persona">
-    <span>Allow using this card as a persona</span>
+    <span class="persona-toggle">
+      <input v-model="characterEditForm.persona" type="checkbox" aria-label="Allow using this card as a persona">
+      <span>Allow using this card as a persona</span>
+    </span>
   </label>
   <div class="ui-card persona-field-options">
     <span class="persona-field-title">When used as persona, put those in context:</span>

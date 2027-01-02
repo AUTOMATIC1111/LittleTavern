@@ -42,6 +42,19 @@ test('builds settings category classes from labels', () => {
   assert.equal(categoryClass(null), '');
 });
 
+test('builds settings options container classes from their category labels', () => {
+  const state = {
+    allSettingsCategories: [
+      { id: 'card-export', label: 'Card export' },
+      { id: 'interface', label: 'User interface' }
+    ]
+  };
+  const optionsClass = appOptions.methods.settingsOptionsClass;
+  assert.equal(optionsClass.call(state, 'card-export'), 'settings-options-card-export');
+  assert.equal(optionsClass.call(state, 'interface'), 'settings-options-user-interface');
+  assert.equal(optionsClass.call(state, 'missing'), 'settings-options-missing');
+});
+
 test('matches every search word in any order', () => {
   assert.equal(normalizeSettingsSearch('  Font   Scale '), 'font scale');
   assert.deepEqual(settingsSearchTokens('Font Scale'), ['font', 'scale']);

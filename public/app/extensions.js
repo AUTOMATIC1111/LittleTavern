@@ -4,6 +4,7 @@ import { inlineMacroPlaceholder } from '../inline-tools.js';
 import { cancellable as activityCancellable, busy as activityBusy } from '../extension-core/activity.js';
 import { characterEditTabs, chatBlockers, composerPlaceholders, flushHandlers, messageBodyRenderers, reasoningBodyRenderers, rightSidebarTabs, settingsPanels, sidebarTabs, toolBodyRenderers, uiTabs } from '../extension-core/registry.js';
 import { byDeclaredOrder } from '../primitives.js';
+import { classForLabel } from '../tab-label.js';
 import { normalizeToolGroups, normalizeToolOverrides, registeredTools, toolDefinitionViews, toolOverridesFromSettings } from '../extension-core/tools.js';
 import { assertChatOpen } from './guards.js';
 import { runExclusiveChatAction } from './session-lock.js';
@@ -55,6 +56,10 @@ function messagePreviewSession(app, index, options = {}) {
 }
 
 export const extensionsMethods = {
+  toolGroupClass(group) {
+    const key = group?.groupId || group?.tools?.[0]?.id || group?.name || '';
+    return classForLabel('tool-group', key);
+  },
   extensionGetMessages() {
     return this.messages.slice();
   },

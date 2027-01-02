@@ -1,4 +1,4 @@
-<div v-if="settingsPanelRendered('chat')" v-show="settingsPanelShown('chat')" data-settings-category="chat" class="settings-options">
+<div v-if="settingsPanelRendered('chat')" v-show="settingsPanelShown('chat')" data-settings-category="chat" class="settings-options" :class="settingsOptionsClass('chat')">
   <settings-fields :settings="coreSettingsController" category="chat"></settings-fields>
   <settings-field label="Text styles">
     <table class="text-style-table">

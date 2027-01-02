@@ -36,16 +36,16 @@
         <!-- @include /views/settings/context.html -->
         <!-- @include /views/settings/tools.html -->
         <!-- @include /views/settings/routing.html -->
-        <div v-if="activeExtensionSettingsPanel && settingsCategoryVisible" class="settings-options">
+        <div v-if="activeExtensionSettingsPanel && settingsCategoryVisible" class="settings-options" :class="settingsOptionsClass(activeExtensionSettingsPanel.id)">
           <extension-settings-panel :panel="activeExtensionSettingsPanel"></extension-settings-panel>
         </div>
       </template>
       <empty-state v-if="!settingsCategoryVisible" icon="icon-tab-settings">{{ visibleSettingsCategories.length ? 'Select a tab on the left.' : 'No settings match your search.' }}</empty-state>
       <keep-alive>
-        <imagegen-connections v-if="settingsCategory === 'imagegen-connections' && settingsCategoryVisible" class="settings-options"></imagegen-connections>
+        <imagegen-connections v-if="settingsCategory === 'imagegen-connections' && settingsCategoryVisible" class="settings-options" :class="settingsOptionsClass('imagegen-connections')"></imagegen-connections>
       </keep-alive>
       <keep-alive>
-        <imagegen-profiles v-if="settingsCategory === 'imagegen' && settingsCategoryVisible" class="settings-options"></imagegen-profiles>
+        <imagegen-profiles v-if="settingsCategory === 'imagegen' && settingsCategoryVisible" class="settings-options" :class="settingsOptionsClass('imagegen')"></imagegen-profiles>
       </keep-alive>
     </div>
   </div>

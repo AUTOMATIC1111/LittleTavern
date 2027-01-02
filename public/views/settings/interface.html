@@ -1,4 +1,4 @@
-<div v-if="settingsPanelRendered('interface')" v-show="settingsPanelShown('interface')" data-settings-category="interface" class="settings-options">
+<div v-if="settingsPanelRendered('interface')" v-show="settingsPanelShown('interface')" data-settings-category="interface" class="settings-options" :class="settingsOptionsClass('interface')">
   <settings-fields :settings="coreSettingsController" category="interface"></settings-fields>
   <settings-field tag="label" label="Custom CSS" description="Applied to the whole app." :changed="settingsFieldChanged('customCss')">
     <textarea v-model="settingsDraft.customCss" rows="8" spellcheck="false" aria-label="Custom CSS"></textarea>
