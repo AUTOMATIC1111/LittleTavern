@@ -1,4 +1,4 @@
-<div v-show="characterEditTab === 'changes'" class="form-grid character-changes">
+<div v-show="characterEditTab === 'changes'" class="form-grid character-changes character-edit-panel character-edit-panel-changes tab-diff">
   <p v-if="characterChanges.length === 0" class="muted">No unsaved changes.</p>
   <template v-else>
     <p class="muted character-changes-summary">Apply saves these changes to the card. Revert discards them, or revert a single block.</p>

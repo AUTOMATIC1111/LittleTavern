@@ -1,4 +1,4 @@
-<div v-show="characterEditTab === 'lorebook'" class="form-grid">
+<div v-show="characterEditTab === 'lorebook'" class="form-grid character-edit-panel character-edit-panel-lorebook tab-lore">
   <p v-if="!lorebookExtensionAvailable" class="muted">
     <template v-if="selectedCharacter.lorebookEntries">Lorebook is embedded with {{ selectedCharacter.lorebookEntries }} {{ selectedCharacter.lorebookEntries === 1 ? 'entry' : 'entries' }}.</template>
     <template v-else>No lorebook is embedded.</template>

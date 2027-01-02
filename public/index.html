@@ -23,6 +23,7 @@
         "@tavern/message-schema": "/message-schema.js",
         "@tavern/message-view": "/message-view.js",
         "@tavern/sandbox": "/sandbox.js",
+        "@tavern/tab-label": "/tab-label.js",
         "@tavern/tabs": "/extension-core/tab-slot.js",
         "@tavern/tokenize": "/tokenize.js"
       }
@@ -52,7 +53,7 @@
         <div class="chat-column">
           <!-- @include /views/sidebars/chats.html -->
           <!-- @include /views/sidebars/quick.html -->
-          <aside v-for="tab in visibleExtensionSidebarTabs" :key="tab.id" v-show="chatPanelOpen && sidebarTab === tab.id" class="chat-sidebar extension-sidebar">
+          <aside v-for="tab in visibleExtensionSidebarTabs" :key="tab.id" v-show="chatPanelOpen && sidebarTab === tab.id" class="chat-sidebar extension-sidebar" :class="topbarTabClass(tab)">
             <component :is="tab.component"></component>
           </aside>
           <aside v-if="sidebarAnchor && sidebarAnchor.side === 'left' && !smallScreen" class="chat-sidebar sidebar-anchor">
@@ -78,7 +79,7 @@
           <!-- @include /views/context-builder.html -->
           <!-- @include /views/templates.html -->
 
-          <section v-for="tab in visibleExtensionTabs" :key="tab.id" v-show="activeTab === tab.id" class="tab-panel extension-tab">
+          <section v-for="tab in visibleExtensionTabs" :key="tab.id" v-show="activeTab === tab.id" class="tab-panel extension-tab" :class="topbarTabClass(tab)">
             <component :is="tab.component"></component>
           </section>
 
@@ -98,7 +99,7 @@
         <aside v-if="sidebarAnchor && sidebarAnchor.side === 'right' && !smallScreen" class="character-sidebar sidebar-anchor">
           <component :is="sidebarAnchor.component" :key="sidebarAnchor.id" v-bind="sidebarAnchor.props || {}"></component>
         </aside>
-        <aside v-for="tab in visibleExtensionRightSidebarTabs" :key="tab.id" v-show="rightExtensionPanelId === tab.id" class="character-sidebar extension-right-sidebar">
+        <aside v-for="tab in visibleExtensionRightSidebarTabs" :key="tab.id" v-show="rightExtensionPanelId === tab.id" class="character-sidebar extension-right-sidebar" :class="topbarTabClass(tab)">
           <component :is="tab.component"></component>
         </aside>
       </div>

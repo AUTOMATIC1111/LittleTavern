@@ -1,4 +1,4 @@
-<section v-show="activeTab === 'character'" class="tab-panel settings-tab">
+<section v-show="activeTab === 'character'" class="tab-panel settings-tab tab-char">
   <div class="tab-scroll always-scroll character-edit-scroll">
     <p v-if="characterEditLoading && !characterEditId" class="muted">Loading character...</p>
     <form v-else-if="selectedCharacter" class="form-grid" :class="{ 'form-loading': characterEditLoading, 'character-edit-fill': characterEditFill }" @submit.prevent="saveCharacterEditor">
@@ -9,7 +9,7 @@
         <!-- @include /views/character/overrides.html -->
         <!-- @include /views/character/lorebook.html -->
         <!-- @include /views/character/metadata.html -->
-        <div v-for="tab in characterExtensionTabs" :key="tab.id" v-show="characterEditTab === tab.id" class="form-grid" :class="{ 'character-tab-fill': characterEditFill && characterEditTab === tab.id }">
+        <div v-for="tab in characterExtensionTabs" :key="tab.id" v-show="characterEditTab === tab.id" class="form-grid character-edit-panel" :class="[topbarTabClass(tab), { 'character-tab-fill': characterEditFill && characterEditTab === tab.id }]">
           <component :is="tab.component" :form="characterEditForm" :original="characterEditOriginal" :character-id="selectedCharacter.id" :lorebook="characterLorebook" :set-lorebook="setCharacterLorebook" :reasoning-mode="uiSettings.reasoningMode" :avatar-url="avatarPreviewUrl"></component>
         </div>
         <!-- @include /views/character/persona.html -->

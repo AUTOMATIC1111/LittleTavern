@@ -23,6 +23,9 @@ export default {
       .filter(item => item.anchor === this.name)
       .filter(item => matches(item, context))
       .sort((a, b) => (a.order || 0) - (b.order || 0))
-      .map(item => h(item.component, { ...this.$attrs, key: item.id }));
+      .map(item => {
+        const component = this.atlasComponent ? this.atlasComponent(item.component) : item.component;
+        return h(component, { ...this.$attrs, key: item.id });
+      });
   }
 };

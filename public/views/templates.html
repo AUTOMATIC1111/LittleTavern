@@ -1,4 +1,4 @@
-<section v-show="activeTab === 'templates'" class="tab-panel settings-tab">
+<section v-show="activeTab === 'templates'" class="tab-panel settings-tab tab-tmpl">
   <div class="tab-scroll template-settings">
   <header class="template-toolbar-head">
     <div class="template-toolbar">
@@ -37,7 +37,7 @@
         <input v-model="instructTemplateDraft.activation_regex" type="text" maxlength="512" placeholder="Optional model id pattern" @input="instructTemplateDraftChanged">
       </settings-field>
 
-      <section class="ui-card template-role-panel">
+      <section class="ui-card template-role-panel template-role-system">
         <h3 class="template-role-heading">System message</h3>
         <table class="template-sequence-table">
           <tbody>
@@ -61,7 +61,7 @@
         </table>
       </section>
 
-      <section class="ui-card template-role-panel">
+      <section class="ui-card template-role-panel template-role-user">
         <h3 class="template-role-heading">User message</h3>
         <table class="template-sequence-table">
           <tbody>
@@ -81,7 +81,7 @@
         </table>
       </section>
 
-      <section class="ui-card template-role-panel">
+      <section class="ui-card template-role-panel template-role-assistant">
         <h3 class="template-role-heading">Assistant message</h3>
         <table class="template-sequence-table">
           <tbody>
@@ -101,7 +101,7 @@
         </table>
       </section>
 
-      <section class="ui-card template-role-panel">
+      <section class="ui-card template-role-panel template-role-reasoning">
         <h3 class="template-role-heading">Reasoning</h3>
         <table class="template-sequence-table">
           <tbody>

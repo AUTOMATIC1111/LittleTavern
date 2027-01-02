@@ -18,6 +18,7 @@ import {
 import QuickPin from './quick-pin.js';
 import SecretField from './secret-field.js';
 import SliderInput from './slider-input.js';
+import { classForLabel } from '../tab-label.js';
 
 export const ImagegenField = {
   name: 'ImagegenField',
@@ -75,6 +76,9 @@ export const ImagegenField = {
       if (this.field.type !== 'number' && this.field.type !== 'integer') return false;
       if (this.field.nullable) return false;
       return Number.isFinite(this.field.min) && Number.isFinite(this.field.max);
+    },
+    fieldClass() {
+      return classForLabel('imagegen-field', this.field?.name || this.field?.label || '');
     }
   },
   methods: {
@@ -92,7 +96,7 @@ export const ImagegenField = {
     }
   },
   template: `
-    <div class="ui-card imagegen-field" :class="{ 'changed-field': changed }">
+    <div class="ui-card imagegen-field" :class="[fieldClass, { 'changed-field': changed }]">
       <div class="settings-field-head">
         <span>{{ field.label }}</span>
         <span class="settings-field-tail">
@@ -288,11 +292,11 @@ export default {
             </div>
           </div>
           <template v-if="state.draft">
-            <label class="ui-card imagegen-field" :class="{ 'changed-field': editor.changed('draftName') }">
+            <label class="ui-card imagegen-field imagegen-field-profile-name" :class="{ 'changed-field': editor.changed('draftName') }">
               <span class="settings-field-head"><span>Profile name</span></span>
               <input v-model="state.draftName" type="text" maxlength="64" aria-label="Profile name">
             </label>
-            <label class="ui-card imagegen-field" :class="{ 'changed-field': editor.changed('draft.connection') }">
+            <label class="ui-card imagegen-field imagegen-field-connection" :class="{ 'changed-field': editor.changed('draft.connection') }">
               <span class="settings-field-head"><span>Connection</span></span>
               <select :value="state.draft.connection" aria-label="Connection" @change="changeConnection">
                 <option v-for="connection in availableConnections" :key="connection.name" :value="connection.name">{{ connection.name }}</option>
@@ -300,7 +304,7 @@ export default {
             </label>
 
             <h3 class="section-heading imagegen-section-title">Prompt</h3>
-            <label class="ui-card imagegen-field" :class="{ 'changed-field': editor.changed('draft.promptPrefix') }">
+            <label class="ui-card imagegen-field imagegen-field-prompt-prefix" :class="{ 'changed-field': editor.changed('draft.promptPrefix') }">
               <span class="settings-field-head">
                 <span>Prompt prefix</span>
                 <quick-pin v-if="state.originalName" :setting-id="fieldPin('promptPrefix')" label="Prompt prefix"></quick-pin>
@@ -308,7 +312,7 @@ export default {
               <textarea v-model="state.draft.promptPrefix" rows="3" placeholder="Text prepended to every prompt" aria-label="Prompt prefix"></textarea>
               <small>Added before the generated image prompt.</small>
             </label>
-            <label class="ui-card imagegen-field" :class="{ 'changed-field': editor.changed('draft.promptSuffix') }">
+            <label class="ui-card imagegen-field imagegen-field-prompt-suffix" :class="{ 'changed-field': editor.changed('draft.promptSuffix') }">
               <span class="settings-field-head">
                 <span>Prompt suffix</span>
                 <quick-pin v-if="state.originalName" :setting-id="fieldPin('promptSuffix')" label="Prompt suffix"></quick-pin>
@@ -331,7 +335,7 @@ export default {
 
             <template v-if="hasResolution">
               <h3 class="section-heading imagegen-section-title">Resolution</h3>
-              <label class="option-card settings-option" :class="{ 'changed-field': editor.changed('draft.lockAspectRatio') }">
+              <label class="option-card settings-option imagegen-field-lock-aspect-ratio" :class="{ 'changed-field': editor.changed('draft.lockAspectRatio') }">
                 <input type="checkbox" v-model="state.draft.lockAspectRatio" aria-label="Lock aspect ratio">
                 <span class="settings-option-text">
                   <span class="settings-option-title">Lock aspect ratio</span>

@@ -1,26 +1,26 @@
-<div v-show="characterEditTab === 'main'" class="form-grid">
-  <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('description') }">
+<div v-show="characterEditTab === 'main'" class="form-grid character-edit-panel character-edit-panel-main tab-main">
+  <label class="ui-card character-field character-field-description" :class="{ 'changed-field': characterFieldChanged('description') }">
     <div class="field-head">
       <span>Description</span>
       <button type="button" class="field-count" :class="{ 'field-count-refine': characterFieldCountCanRefine('description') }" :disabled="!characterFieldCountCanRefine('description')" :title="characterFieldCountCanRefine('description') ? 'Click for an exact count' : null" @click.prevent.stop="refineCharacterFieldCount('description')">{{ characterFieldCount('description') }}</button>
     </div>
     <textarea v-autosize v-model="characterEditForm.description" rows="2" aria-label="Description"></textarea>
   </label>
-  <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('personality') }">
+  <label class="ui-card character-field character-field-personality" :class="{ 'changed-field': characterFieldChanged('personality') }">
     <div class="field-head">
       <span>Personality</span>
       <button type="button" class="field-count" :class="{ 'field-count-refine': characterFieldCountCanRefine('personality') }" :disabled="!characterFieldCountCanRefine('personality')" :title="characterFieldCountCanRefine('personality') ? 'Click for an exact count' : null" @click.prevent.stop="refineCharacterFieldCount('personality')">{{ characterFieldCount('personality') }}</button>
     </div>
     <textarea v-autosize v-model="characterEditForm.personality" rows="2" aria-label="Personality"></textarea>
   </label>
-  <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('scenario') }">
+  <label class="ui-card character-field character-field-scenario" :class="{ 'changed-field': characterFieldChanged('scenario') }">
     <div class="field-head">
       <span>Scenario</span>
       <button type="button" class="field-count" :class="{ 'field-count-refine': characterFieldCountCanRefine('scenario') }" :disabled="!characterFieldCountCanRefine('scenario')" :title="characterFieldCountCanRefine('scenario') ? 'Click for an exact count' : null" @click.prevent.stop="refineCharacterFieldCount('scenario')">{{ characterFieldCount('scenario') }}</button>
     </div>
     <textarea v-autosize v-model="characterEditForm.scenario" rows="2" aria-label="Scenario"></textarea>
   </label>
-  <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('mes_example') }">
+  <label class="ui-card character-field character-field-mes-example" :class="{ 'changed-field': characterFieldChanged('mes_example') }">
     <div class="field-head">
       <span>Example messages</span>
       <button type="button" class="field-count" :class="{ 'field-count-refine': characterFieldCountCanRefine('mes_example') }" :disabled="!characterFieldCountCanRefine('mes_example')" :title="characterFieldCountCanRefine('mes_example') ? 'Click for an exact count' : null" @click.prevent.stop="refineCharacterFieldCount('mes_example')">{{ characterFieldCount('mes_example') }}</button>

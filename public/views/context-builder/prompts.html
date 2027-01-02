@@ -1,7 +1,7 @@
-<div v-show="contextBuilderTab === 'prompts'" class="context-builder-panel">
+<div v-show="contextBuilderTab === 'prompts'" class="context-builder-panel edit-tab-prompt-overrides">
 <div class="context-prompt-list">
   <template v-for="entry in contextPromptEntries" :key="entry.key">
-  <article v-if="contextDoc.prompts[entry.key]" class="context-prompt" :class="{ 'changed-field': contextPromptChanged(entry.key) }">
+  <article v-if="contextDoc.prompts[entry.key]" class="context-prompt" :class="[contextPromptClass(entry), { 'changed-field': contextPromptChanged(entry.key) }]">
     <div class="context-handle">
       <toggle-pill
         :model-value="contextDoc.prompts[entry.key].enabled === true"
@@ -32,7 +32,7 @@
     </div>
   </article>
   </template>
-  <article v-if="contextDoc.systemMessage" class="context-prompt" :class="{ 'changed-field': contextSystemMessageChanged() }">
+  <article v-if="contextDoc.systemMessage" class="context-prompt context-prompt-system-message" :class="{ 'changed-field': contextSystemMessageChanged() }">
     <div class="context-handle" aria-hidden="true"></div>
     <div class="context-prompt-main">
       <div class="context-prompt-head">
@@ -50,7 +50,7 @@
       <textarea v-autosize v-model="contextDoc.systemMessage.after" rows="1" class="context-block-text" placeholder="Text after" aria-label="Text after"></textarea>
     </div>
   </article>
-  <article v-if="contextDoc.lorebookMessage" class="context-prompt" :class="{ 'changed-field': contextLorebookMessageChanged() }">    <div class="context-handle" aria-hidden="true"></div>
+  <article v-if="contextDoc.lorebookMessage" class="context-prompt context-prompt-lorebook-message" :class="{ 'changed-field': contextLorebookMessageChanged() }">    <div class="context-handle" aria-hidden="true"></div>
     <div class="context-prompt-main">
       <div class="context-prompt-head">
         <span class="context-prompt-title" title="Wraps lorebook entries inserted into the prompt. Entries at the same position are combined into one block.">Lorebook message</span>

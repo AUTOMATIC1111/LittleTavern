@@ -23,6 +23,7 @@ import { messageIsAssistant } from '../message-view.js';
 import { referencedAssetUris } from '../asset-uri.js';
 import { runExclusiveChatAction } from './session-lock.js';
 import { performSelectCharacter } from './navigation.js';
+import { classForLabel } from '../tab-label.js';
 import { coreDefault, isValidCoreSettingValue } from '../settings.js';
 
 const REFERENCE_PICK_STATE = {
@@ -282,6 +283,18 @@ function lorebookSignature(value) {
 }
 
 export const charactersMethods = {
+  characterCardClass(character) {
+    return classForLabel('character-card', character?.id || character?.name || '');
+  },
+  personaCardClass(persona) {
+    return classForLabel('persona-card', persona?.id || persona?.name || '');
+  },
+  groupParticipantClass(participant) {
+    return classForLabel('chat-group-member', participant?.id || participant?.name || '');
+  },
+  personaFieldClass(field) {
+    return classForLabel('persona-field-option', field?.id || field?.label || '');
+  },
   async extensionOpenCharacterTab(tabId) {
     if (typeof tabId !== 'string' || !tabId.trim()) throw new Error('Character edit tab id is required');
     if (!this.selectedCharacter) return false;

@@ -31,6 +31,9 @@ export const providersMethods = {
   connectionParameterGroupClass(group) {
     return classForLabel('connection-parameter-group', group?.name || '');
   },
+  connectionOptionClass(option) {
+    return classForLabel('connection-option', option?.name || option?.label || '');
+  },
   providerParamsChanged(raw, stored) {
     return paramsChanged(raw, stored);
   },

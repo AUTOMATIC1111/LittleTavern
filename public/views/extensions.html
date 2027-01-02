@@ -1,4 +1,4 @@
-<section v-show="activeTab === 'extensions'" class="tab-panel settings-tab">
+<section v-show="activeTab === 'extensions'" class="tab-panel settings-tab tab-ext">
   <div class="tab-scroll">
     <header class="settings-head">
       <h2>Extensions</h2>
@@ -8,7 +8,7 @@
       </div>
     </header>
     <div v-if="extensionsList.length" class="extension-list">
-      <label v-for="extension in extensionsList" :key="extension.id" class="option-card extension-item" :class="{ 'changed-field': extensionChanged(extension) }">
+      <label v-for="extension in extensionsList" :key="extension.id" class="option-card extension-item" :class="[extensionItemClass(extension), { 'changed-field': extensionChanged(extension) }]">
         <input type="checkbox" v-model="extensionsDraft[extension.id]" :disabled="extensionsSaving" :aria-label="extension.name">
         <span class="extension-info">
           <span class="extension-name">{{ extension.name }} <span class="muted">{{ extension.version }}</span></span>

@@ -50,9 +50,9 @@ test('builds settings options container classes from their category labels', () 
     ]
   };
   const optionsClass = appOptions.methods.settingsOptionsClass;
-  assert.equal(optionsClass.call(state, 'card-export'), 'settings-options-card-export');
-  assert.equal(optionsClass.call(state, 'interface'), 'settings-options-user-interface');
-  assert.equal(optionsClass.call(state, 'missing'), 'settings-options-missing');
+  assert.equal(optionsClass.call(state, 'card-export'), 'settings-category-card-export');
+  assert.equal(optionsClass.call(state, 'interface'), 'settings-category-user-interface');
+  assert.equal(optionsClass.call(state, 'missing'), 'settings-category-missing');
 });
 
 test('matches every search word in any order', () => {

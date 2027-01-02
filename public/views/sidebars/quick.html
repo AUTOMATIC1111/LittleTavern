@@ -1,8 +1,8 @@
-<aside v-show="chatPanelOpen && sidebarTab === 'quick'" class="chat-sidebar quick-sidebar">
+<aside v-show="chatPanelOpen && sidebarTab === 'quick'" class="chat-sidebar quick-sidebar tab-quick">
   <div class="panel-body">
     <reorderable-list v-if="quickSettingEntries.length" :items="quickSettingEntries" item-selector=".quick-entry" class="quick-list" @reorder="reorderQuickSettings">
       <template #default="{ draggingIndex, wouldMove, start, end }">
-        <article v-for="(entry, index) in quickSettingEntries" :key="entry.id" class="quick-entry ui-card" :class="{ 'is-dragging': wouldMove && draggingIndex === index }" :title="settingExplanationMode === 'tooltip' ? entry.description || null : null">
+        <article v-for="(entry, index) in quickSettingEntries" :key="entry.id" class="quick-entry ui-card" :class="[quickEntryClass(entry), { 'is-dragging': wouldMove && draggingIndex === index }]" :title="settingExplanationMode === 'tooltip' ? entry.description || null : null">
           <span class="drag-handle quick-drag" draggable="true" title="Drag to reorder" aria-label="Drag to reorder" @dragstart="start(index, $event)" @dragend="end">⋮⋮</span>
           <div class="quick-entry-body">
             <div class="quick-entry-head">
@@ -41,7 +41,7 @@
             <segmented-control v-else-if="entry.kind === 'merge'" :model-value="entry.value" :options="entry.options" :label="entry.label" class="quick-segmented" @update:model-value="setQuickMerge(entry.part, $event)"></segmented-control>
             <slider-input v-else-if="entry.kind === 'timeout'" :model-value="entry.value" :min="entry.min" :max="entry.max" :step="1" unit="s" placeholder="none" :input-label="entry.label" @update:model-value="setQuickTimeout"></slider-input>
             <request-parameter-field v-else-if="entry.kind === 'param'" :field="entry.field" :model-value="entry.value" :show-label="false" :show-pin="false" @update:model-value="setQuickParameter(entry, $event)" @commit="flushQuickParameter(entry)"></request-parameter-field>
-            <request-parameter-field v-else-if="entry.kind === 'extra'" :field="extraParametersField" :model-value="entry.value" :show-label="false" :show-pin="false" textarea-class="quick-extra-text" :disabled="!quickActiveBackend" @update:model-value="setQuickExtra(entry, $event)" @commit="flushQuickExtra(entry)"></request-parameter-field>
+            <request-parameter-field v-else-if="entry.kind === 'extra'" :field="extraParametersField" :model-value="entry.value" :show-label="false" :show-pin="false" textarea-class="quick-extra-text" :disabled="!quickActiveBackend" sensitive @update:model-value="setQuickExtra(entry, $event)" @commit="flushQuickExtra(entry)"></request-parameter-field>
           </div>
         </article>
       </template>

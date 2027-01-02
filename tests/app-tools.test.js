@@ -68,7 +68,32 @@ test('builds identifying classes for tool groups', async () => {
     assert.equal(app.toolGroupClass(stats), 'tool-group-stats');
     assert.equal(app.toolGroupClass(roll), 'tool-group-roll');
     assert.equal(app.toolGroupClass(webSearch), 'tool-group-web-search');
+    assert.equal(app.toolEntryClass({ id: 'register-stat', name: 'register_stat' }), 'tool-entry-register-stat');
+    assert.equal(app.extensionItemClass({ id: 'phonon-voice', name: 'Phonon Voice' }), 'extension-item-phonon-voice');
   } finally {
+    await harness.dispose();
+  }
+});
+
+test('reloads global tool choices and selected character overrides', async () => {
+  const env = createBrowserEnvironment();
+  const harness = createAppHarness({ environment: env, mount: false });
+  try {
+    const app = harness.app;
+    const calls = [];
+    app.selectedCharacter = { id: 'iris', name: 'Iris' };
+    app.toolsLoaded = true;
+    app.loadTools = async () => {
+      calls.push('tools');
+    };
+    app.loadToolOverrides = async id => {
+      calls.push(`overrides:${id}`);
+    };
+    bindApp(app);
+    await api.tools.reload();
+    assert.deepEqual(calls, ['tools', 'overrides:iris']);
+  } finally {
+    bindApp(null);
     await harness.dispose();
   }
 });

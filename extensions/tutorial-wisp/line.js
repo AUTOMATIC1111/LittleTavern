@@ -80,6 +80,104 @@ export function selectorFallbacks(selector) {
   return selectors;
 }
 
+function parseSelectorChain(selector) {
+  const source = String(selector ?? '').trim();
+  const compounds = [];
+  const combinators = [];
+  let current = '';
+  let depth = 0;
+  let quote = '';
+  let escaped = false;
+  let pendingExplicit = '';
+  const finishCompound = () => {
+    if (!current) return;
+    if (compounds.length > 0) combinators.push(pendingExplicit || ' ');
+    compounds.push(current);
+    current = '';
+    pendingExplicit = '';
+  };
+  for (let index = 0; index < source.length; index += 1) {
+    const character = source[index];
+    if (escaped) {
+      current += character;
+      escaped = false;
+      continue;
+    }
+    if (character === '\\') {
+      current += character;
+      escaped = true;
+      continue;
+    }
+    if (quote) {
+      current += character;
+      if (character === quote) quote = '';
+      continue;
+    }
+    if (character === '"' || character === "'") {
+      current += character;
+      quote = character;
+      continue;
+    }
+    if (character === '(' || character === '[') {
+      depth += 1;
+      current += character;
+      continue;
+    }
+    if (character === ')' || character === ']') {
+      depth = Math.max(0, depth - 1);
+      current += character;
+      continue;
+    }
+    if (depth > 0) {
+      current += character;
+      continue;
+    }
+    if (/\s/.test(character)) {
+      finishCompound();
+      continue;
+    }
+    if (character === '>' || character === '+' || character === '~') {
+      finishCompound();
+      pendingExplicit = character;
+      continue;
+    }
+    current += character;
+  }
+  finishCompound();
+  return { compounds, combinators };
+}
+
+function joinSelectorPrefix(chain, count) {
+  if (count <= 0) return '';
+  let result = chain.compounds[0];
+  for (let index = 1; index < count; index += 1) {
+    const combinator = chain.combinators[index - 1] || ' ';
+    result += combinator === ' ' ? ` ${chain.compounds[index]}` : ` ${combinator} ${chain.compounds[index]}`;
+  }
+  return result;
+}
+
+export function selectorRelaxations(selector) {
+  const fallbacks = selectorFallbacks(selector);
+  if (fallbacks.length === 0) return [];
+  const chains = fallbacks.map(fallback => ({ fallback, chain: parseSelectorChain(fallback) }));
+  let maxLength = 0;
+  for (const item of chains) maxLength = Math.max(maxLength, item.chain.compounds.length);
+  const candidates = [];
+  const seen = new Set();
+  for (let remove = 0; remove < maxLength; remove += 1) {
+    for (const item of chains) {
+      const count = item.chain.compounds.length - remove;
+      if (count < 1) continue;
+      const candidate = remove === 0 ? item.fallback : joinSelectorPrefix(item.chain, count);
+      if (!candidate || seen.has(candidate)) continue;
+      seen.add(candidate);
+      candidates.push(candidate);
+    }
+  }
+  return candidates;
+}
+
 export function parseTutorialLineArguments(args) {
   if (typeof args === 'string') return parseTutorialLineSpec(args);
   if (!args || typeof args !== 'object') return { target: '', label: '' };

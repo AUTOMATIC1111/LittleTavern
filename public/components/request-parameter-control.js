@@ -25,6 +25,10 @@ export default {
     disabled: {
       type: Boolean,
       default: false
+    },
+    sensitive: {
+      type: Boolean,
+      default: false
     }
   },
   emits: ['update:modelValue', 'commit', 'invalid'],
@@ -111,8 +115,8 @@ export default {
   },
   template: `
     <segmented-control v-if="field.type === 'enum' || field.type === 'boolean'" :model-value="text" :options="choices" :label="field.label" small class="parameter-segmented" @update:model-value="choose"></segmented-control>
-    <textarea v-else-if="wide" :value="text" :class="[textareaClass, { invalid: localInvalid }]" :rows="rows" :placeholder="placeholder" :disabled="disabled" spellcheck="false" :aria-label="field.label" :aria-invalid="localInvalid" @input="update($event.target.value)" @change="commit"></textarea>
+    <textarea v-else-if="wide" :value="text" :class="[textareaClass, { invalid: localInvalid }]" :rows="rows" :placeholder="placeholder" :disabled="disabled" spellcheck="false" :aria-label="field.label" :aria-invalid="localInvalid" :data-sensitive="sensitive || null" @input="update($event.target.value)" @change="commit"></textarea>
     <slider-input v-else-if="slider" :model-value="text" :min="field.min" :max="field.max" :step="step" :input-label="field.label" @update:model-value="update" @change="commit"></slider-input>
-    <input v-else :value="text" :type="field.type === 'number' || field.type === 'integer' ? 'number' : 'text'" :class="{ invalid: localInvalid }" :step="step" placeholder="unset" :disabled="disabled" :aria-label="field.label" :aria-invalid="localInvalid" @input="update($event.target.value)" @change="commit">
+    <input v-else :value="text" :type="field.type === 'number' || field.type === 'integer' ? 'number' : 'text'" :class="{ invalid: localInvalid }" :step="step" placeholder="unset" :disabled="disabled" :aria-label="field.label" :aria-invalid="localInvalid" :data-sensitive="sensitive || null" @input="update($event.target.value)" @change="commit">
   `
 };

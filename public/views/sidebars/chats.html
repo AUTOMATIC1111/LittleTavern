@@ -1,4 +1,4 @@
-<aside v-show="chatPanelOpen && sidebarTab === 'chats'" class="chat-sidebar">
+<aside v-show="chatPanelOpen && sidebarTab === 'chats'" class="chat-sidebar tab-chats">
   <header v-if="!referencePickMode && selectedCharacter" class="panel-header chat-tools">
     <input ref="chatSearchInput" v-model="chatSearch" type="search" class="chat-search" :placeholder="uiSettings.chatSearchMode === 'full' ? 'Search all messages' : 'Search chats'" :aria-label="uiSettings.chatSearchMode === 'full' ? 'Search all messages' : 'Search chats'">
     <div class="panel-actions">
@@ -119,7 +119,7 @@
             <span v-if="chat.error" class="badge badge-error badge-upper">unreadable</span>
             <span v-else-if="chat.group || chat.groupRef" class="chat-group-meta">
               <span class="chat-group-label">Group chat:</span>
-              <span v-for="participant in (chat.groupCharacters || [])" :key="participant.id" class="badge badge-filled">{{ participant.name }}</span>
+              <span v-for="participant in (chat.groupCharacters || [])" :key="participant.id" class="badge badge-filled" :class="groupParticipantClass(participant)">{{ participant.name }}</span>
             </span>
           </button>
           <div class="chat-item-actions">

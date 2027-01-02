@@ -1,4 +1,4 @@
-<aside v-show="personaPanelOpen" class="character-sidebar persona-sidebar">
+<aside v-show="personaPanelOpen" class="character-sidebar persona-sidebar tab-pers">
   <header class="panel-header">
     <div>
       <h2>Personas</h2>
@@ -7,7 +7,7 @@
   </header>
   <div class="panel-body">
     <div v-if="personas.length" class="character-list">
-      <button v-for="persona in personas" :key="persona.id" type="button" class="selectable character-card" :class="{ active: uiSettings.personaId === persona.id }" :disabled="extensionBusy" @click="togglePersona(persona)">
+      <button v-for="persona in personas" :key="persona.id" type="button" class="selectable character-card" :class="[personaCardClass(persona), { active: uiSettings.personaId === persona.id }]" :disabled="extensionBusy" @click="togglePersona(persona)">
         <span class="avatar" :class="{ 'avatar-image': persona.hasAvatar }" aria-hidden="true">
           <img v-if="persona.hasAvatar" :src="persona.avatarUrl" :style="avatarImageStyle(persona)" @load="rememberImageSize" alt="">
           <template v-else>{{ initial(persona.name) }}</template>

@@ -346,6 +346,8 @@ test('adds registered extension blocks before input and hides them when unregist
     assert.equal(nudge.role, 'system');
     assert.equal(blocks.indexOf(nudge), blocks.findIndex(block => block.kind === 'input') - 1);
     assert.equal(harness.app.contextBlockLabel(nudge), 'Test nudge');
+    assert.equal(harness.app.contextBlockClass({ id: 'persona', kind: 'field' }), 'context-block-persona');
+    assert.equal(harness.app.contextPromptClass({ key: 'impersonate' }), 'context-prompt-impersonate');
     assert.equal(harness.app.contextBlockDescription(nudge), 'Placed by the test extension.');
     assert.equal(harness.app.contextBlockRemovable(nudge), false);
     assert.equal(harness.app.contextVisibleBlocks.includes(nudge), true);

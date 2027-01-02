@@ -271,11 +271,11 @@ export default {
             </div>
           </div>
           <template v-if="state.draft">
-            <label class="ui-card imagegen-field" :class="{ 'changed-field': editor.changed('draftName') }">
+            <label class="ui-card imagegen-field imagegen-field-connection-name" :class="{ 'changed-field': editor.changed('draftName') }">
               <span class="settings-field-head"><span>Connection name</span></span>
               <input v-model="state.draftName" type="text" maxlength="64" aria-label="Connection name">
             </label>
-            <label class="ui-card imagegen-field" :class="{ 'changed-field': editor.changed('draft.provider') }">
+            <label class="ui-card imagegen-field imagegen-field-provider" :class="{ 'changed-field': editor.changed('draft.provider') }">
               <span class="settings-field-head"><span>Provider</span></span>
               <select :value="state.draft.provider" aria-label="Provider" @change="changeProvider">
                 <option v-for="provider in state.providers" :key="provider.id" :value="provider.id">{{ provider.name }}</option>

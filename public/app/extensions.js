@@ -60,6 +60,12 @@ export const extensionsMethods = {
     const key = group?.groupId || group?.tools?.[0]?.id || group?.name || '';
     return classForLabel('tool-group', key);
   },
+  toolEntryClass(tool) {
+    return classForLabel('tool-entry', tool?.id || tool?.name || '');
+  },
+  extensionItemClass(extension) {
+    return classForLabel('extension-item', extension?.id || extension?.name || '');
+  },
   extensionGetMessages() {
     return this.messages.slice();
   },

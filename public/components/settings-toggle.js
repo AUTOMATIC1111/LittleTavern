@@ -1,5 +1,6 @@
 import { settingsSearchCard } from './settings-search-card.js';
 import { settingHelpState, splitSettingLabel } from '../setting-help.js';
+import { classForLabel } from '../tab-label.js';
 
 export default {
   name: 'SettingsToggle',
@@ -23,10 +24,13 @@ export default {
     },
     labelParts() {
       return splitSettingLabel(this.label);
+    },
+    settingClass() {
+      return classForLabel('settings-toggle', this.settingId || this.label);
     }
   },
   template: `
-    <label class="option-card settings-option" :class="{ 'changed-field': changed, 'is-disabled': disabled, 'settings-search-match': settingsSearchHighlight }" :title="helpMode === 'tooltip' && explanationText ? explanationText : null">
+    <label class="option-card settings-option" :class="[settingClass, { 'changed-field': changed, 'is-disabled': disabled, 'settings-search-match': settingsSearchHighlight }]" :title="helpMode === 'tooltip' && explanationText ? explanationText : null">
       <input type="checkbox" :checked="modelValue" :disabled="disabled" :aria-label="label" @change="$emit('update:modelValue', $event.target.checked)">
       <span class="settings-option-text">
         <span class="settings-option-title"><template v-if="explanationText && helpMode === 'question'">{{ labelParts.head }}<span class="setting-help-tail">{{ labelParts.tail }}<setting-help :text="explanationText" :label="label"></setting-help></span></template><template v-else>{{ label }}</template></span>

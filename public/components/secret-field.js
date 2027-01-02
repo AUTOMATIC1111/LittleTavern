@@ -28,7 +28,7 @@ export default {
   },
   template: `
     <div class="secret-field">
-      <input type="password" :name="name" :class="inputClass" :value="modelValue" :disabled="disabled" :placeholder="saved ? savedPlaceholder : placeholder" :aria-label="label" autocomplete="new-password" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" @input="onInput" @focus="$emit('focus')" @blur="$emit('blur')">
+      <input type="password" :name="name" :class="inputClass" :value="modelValue" :disabled="disabled" :placeholder="saved ? savedPlaceholder : placeholder" :aria-label="label" autocomplete="new-password" data-sensitive data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" @input="onInput" @focus="$emit('focus')" @blur="$emit('blur')">
       <icon-button v-if="saved && !disabled" icon="icon-delete" :label="clearLabel" class="secret-clear is-sm" @click="$emit('clear')"></icon-button>
     </div>
   `

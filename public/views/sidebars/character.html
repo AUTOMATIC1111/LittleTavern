@@ -1,4 +1,4 @@
-<aside v-show="characterPanelOpen" class="character-sidebar">
+<aside v-show="characterPanelOpen" class="character-sidebar tab-chars">
   <div v-if="referencePickMode" class="reference-pick-notice character-pick-notice">
     <span>{{ referencePickCharacterOnly ? 'Choose a character to attach.' : 'Choose a character for the chat reference.' }}</span>
     <button type="button" class="btn btn-ghost btn-sm" @click="cancelReferencePick">Cancel</button>
@@ -80,7 +80,7 @@
     </div>
     <div v-if="characters.length" class="character-list">
       <div v-for="character in characters" :key="character.id" class="character-card-wrap">
-        <button type="button" class="selectable character-card" :class="{ active: selectedCharacter && selectedCharacter.id === character.id, 'reference-pick-target': referencePickMode && referencePickCharacter && referencePickCharacter.id === character.id, 'group-add-target': groupAddMode && !isGroupParticipant(character.id) }" :disabled="extensionBusy || (referencePickCharacterOnly && referencePickExcludeId === character.id)" @click="handleCharacterCardClick(character)">
+        <button type="button" class="selectable character-card" :class="[characterCardClass(character), { active: selectedCharacter && selectedCharacter.id === character.id, 'reference-pick-target': referencePickMode && referencePickCharacter && referencePickCharacter.id === character.id, 'group-add-target': groupAddMode && !isGroupParticipant(character.id) }]" :disabled="extensionBusy || (referencePickCharacterOnly && referencePickExcludeId === character.id)" @click="handleCharacterCardClick(character)">
           <span class="avatar" :class="{ 'avatar-image': character.hasAvatar }" aria-hidden="true">
             <img v-if="character.hasAvatar" :src="character.avatarUrl" :style="avatarImageStyle(character)" @load="rememberImageSize" alt="">
             <template v-else>{{ initial(character.name) }}</template>

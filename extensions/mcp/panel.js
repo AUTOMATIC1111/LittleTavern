@@ -213,7 +213,7 @@ export function createPanel({ settings, state, refreshTools, refreshServer }) {
             </settings-field>
 
             <settings-field tag="label" label="Headers" :changed="fieldChanged(row, 'headers')">
-              <textarea :value="row.headers" rows="3" spellcheck="false" placeholder="Authorization: Bearer token" aria-label="Server headers" @input="updateHeaders(row, $event)"></textarea>
+              <textarea :value="row.headers" rows="3" spellcheck="false" placeholder="Authorization: Bearer token" aria-label="Server headers" data-sensitive @input="updateHeaders(row, $event)"></textarea>
               <small>One Name: value per line.</small>
             </settings-field>
 

@@ -7,6 +7,7 @@ import { isFieldDisabled } from '../field-descriptors.js';
 import { settingFieldExplanation, splitSettingLabel } from '../setting-help.js';
 import { findSettingField } from '../setting-fields.js';
 import { TIMEOUT_MAX_SECONDS, TIMEOUT_MIN_SECONDS, timeoutMsFromField } from '../provider-timeout.js';
+import { classForLabel } from '../tab-label.js';
 
 function quickPinsOf(settings) {
   return Array.isArray(settings?.quickSettings) ? settings.quickSettings : [];
@@ -19,6 +20,9 @@ function scheduleConnectionPath(controller, path, value) {
 }
 
 export const quickSettingsMethods = {
+  quickEntryClass(entry) {
+    return classForLabel('quick-entry', entry?.id || entry?.label || '');
+  },
   isQuickPinned(id) {
     return quickPinsOf(this.settingsDraft).includes(id);
   },

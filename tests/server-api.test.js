@@ -177,7 +177,7 @@ test('serves the assembled index without view include markers', async () => {
     const html = await response.text();
     assert.doesNotMatch(html, /@include/);
     assert.match(html, /class="workspace"/);
-    assert.match(html, /class="tab-panel chat-tab"/);
+    assert.match(html, /class="tab-panel chat-tab tab-chat"/);
 
     const alias = await fetch(`${server.url}/index.html`);
     assert.equal(await alias.text(), html);

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { classForLabel, normalizeShortLabel, shortTabLabel, tabShortClass } from '../public/tab-label.js';
 import EditTab from '../public/components/edit-tab.js';
+import SettingsField from '../public/components/settings-field.js';
+import SettingsToggle from '../public/components/settings-toggle.js';
 
 test('normalizes declared short labels', () => {
   assert.equal(normalizeShortLabel(' auth '), 'AUTH');
@@ -44,6 +46,9 @@ test('builds label classes for tabs and settings categories', () => {
   assert.equal(classForLabel('settings-category', 'Card export'), 'settings-category-card-export');
   assert.equal(classForLabel('edit-tab', ''), '');
   assert.equal(EditTab.computed.tabClass.call({ label: 'Context layout' }), 'edit-tab-context-layout');
+  assert.equal(SettingsField.computed.settingClass.call({ settingId: 'ui:fontScale', label: 'Font scale' }), 'settings-field-ui-font-scale');
+  assert.equal(SettingsField.computed.settingClass.call({ settingId: '', label: 'Custom CSS' }), 'settings-field-custom-css');
+  assert.equal(SettingsToggle.computed.settingClass.call({ settingId: '', label: 'Wrap with newlines' }), 'settings-toggle-wrap-with-newlines');
 });
 
 test('every core tab button declares its short label', async () => {

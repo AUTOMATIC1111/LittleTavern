@@ -1,0 +1,6 @@
+{
+  "name": "UI inspect",
+  "version": "1.0.0",
+  "description": "Search and inspect the application interface with hidden model tools.",
+  "public": ["atlas.js", "ui-atlas.js", "vendor"]
+}

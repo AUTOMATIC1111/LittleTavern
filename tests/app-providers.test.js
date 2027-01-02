@@ -73,6 +73,7 @@ test('builds identifying classes for connection request parameters', async () =>
     assert.equal(app.connectionParameterClass({ name: 'top_p', label: 'Top P' }), 'connection-parameter-top-p');
     assert.equal(app.connectionParameterClass({ name: '__extra', label: 'Extra parameters' }), 'connection-parameter-extra');
     assert.equal(app.connectionParameterGroupClass({ name: 'Sampling' }), 'connection-parameter-group-sampling');
+    assert.equal(app.connectionOptionClass({ name: 'reasoningField', label: 'Send reasoning in field' }), 'connection-option-reasoning-field');
   } finally {
     await harness.dispose();
   }

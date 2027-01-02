@@ -22,7 +22,7 @@
   </header>
 
   <div class="settings-options settings-options-connection">
-    <settings-field tag="label" label="Connection id">
+    <settings-field tag="label" label="Connection id" class="connection-id">
       <input v-model.trim="providerForm.id" type="text" maxlength="32" :readonly="providerOriginalId !== null" aria-label="Connection id" required>
     </settings-field>
 
@@ -78,7 +78,7 @@
       ></secret-field>
     </settings-field>
 
-    <settings-field tag="label" label="Timeout" setting-id="conn:timeout" pin title="Idle timeout, reset whenever data arrives. Clear the value for no timeout." :changed="providerFieldChanges.timeout">
+    <settings-field tag="label" label="Timeout" setting-id="conn:timeout" class="connection-timeout" pin title="Idle timeout, reset whenever data arrives. Clear the value for no timeout." :changed="providerFieldChanges.timeout">
       <slider-input v-model="providerForm.timeoutSeconds" :min="5" :max="60" :step="1" unit="s" input-label="Timeout in seconds" placeholder="none"></slider-input>
     </settings-field>
 
@@ -98,6 +98,7 @@
     <template v-for="option in providerConnectionOptions" :key="option.name">
       <settings-toggle
         v-if="option.type !== 'enum'"
+        :class="connectionOptionClass(option)"
         v-model="providerForm.options[option.name]"
         :label="option.label"
         :description="option.description || ''"
@@ -105,6 +106,7 @@
       ></settings-toggle>
       <settings-field
         v-else
+        :class="connectionOptionClass(option)"
         :label="option.label"
         :description="option.description || ''"
         :changed="providerFieldChanges.options"
@@ -120,7 +122,7 @@
   </div>
 
   <div class="settings-options settings-options-context-transformation">
-    <button type="button" class="ui-card settings-field-head connection-toggle" :aria-expanded="providerContextOpen" @click="providerContextOpen = !providerContextOpen">
+    <button type="button" class="ui-card settings-field-head connection-toggle connection-context-toggle" :aria-expanded="providerContextOpen" @click="providerContextOpen = !providerContextOpen">
       <span>Context transformation</span>
       <span class="settings-field-tail">
         <span class="icon icon-chevron connection-toggle-chevron" aria-hidden="true"></span>
@@ -128,18 +130,18 @@
     </button>
 
     <template v-if="providerContextOpen">
-      <settings-field class="connection-merge-card" label="Adjacent messages from same role" setting-id="conn:merge:adjacent" pin :changed="providerMergeFieldChanges.adjacent">
+      <settings-field class="connection-merge-card connection-merge-adjacent" label="Adjacent messages from same role" setting-id="conn:merge:adjacent" pin :changed="providerMergeFieldChanges.adjacent">
         <segmented-control v-model="providerForm.merge.adjacent" :options="mergeAdjacentOptions" label="Adjacent messages from same role" class="connection-merge-options"></segmented-control>
       </settings-field>
 
-      <settings-field class="connection-merge-card" label="System message in the middle of chat" setting-id="conn:merge:system" pin :changed="providerMergeFieldChanges.system">
+      <settings-field class="connection-merge-card connection-merge-system" label="System message in the middle of chat" setting-id="conn:merge:system" pin :changed="providerMergeFieldChanges.system">
         <segmented-control v-model="providerForm.merge.system" :options="mergeSystemOptions" label="System message in the middle of chat" class="connection-merge-options"></segmented-control>
       </settings-field>
     </template>
   </div>
 
   <div class="settings-options settings-options-request-parameters">
-    <button type="button" class="ui-card settings-field-head connection-toggle" :aria-expanded="providerParametersOpen" @click="providerParametersOpen = !providerParametersOpen">
+    <button type="button" class="ui-card settings-field-head connection-toggle connection-parameters-toggle" :aria-expanded="providerParametersOpen" @click="providerParametersOpen = !providerParametersOpen">
       <span>Request parameters</span>
       <span class="settings-field-tail">
         <span v-if="providerParametersInvalid" class="connection-parameters-alert">Invalid values</span>
@@ -187,6 +189,7 @@
           :field="extraParametersField"
           :model-value="providerForm.extraParams"
           textarea-class="parameter-extra-text"
+          sensitive
           @update:model-value="setProviderExtraValue"
           @invalid="setConnectionParameterInvalid('__extra', $event)"
         ></request-parameter-control>

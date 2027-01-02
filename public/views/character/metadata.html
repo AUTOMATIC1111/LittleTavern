@@ -1,11 +1,11 @@
-<div v-show="characterEditTab === 'metadata'" class="form-grid">
-  <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('tags') }">
+<div v-show="characterEditTab === 'metadata'" class="form-grid character-edit-panel character-edit-panel-metadata tab-meta">
+  <label class="ui-card character-field character-field-tags" :class="{ 'changed-field': characterFieldChanged('tags') }">
     <div class="field-head">
       <span>Tags to embed</span>
     </div>
     <input v-model="characterEditForm.tags" type="text" placeholder="tag one, tag two" aria-label="Tags to embed">
   </label>
-  <div class="ui-card notes-card" :class="{ 'changed-field': characterFieldChanged('creator_notes') }">
+  <div class="ui-card notes-card character-field character-field-creator-notes" :class="{ 'changed-field': characterFieldChanged('creator_notes') }">
     <div class="field-head">
       <span>Creator's notes</span>
     </div>

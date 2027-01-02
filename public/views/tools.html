@@ -1,4 +1,4 @@
-<section v-show="activeTab === 'tools'" class="tab-panel settings-tab">
+<section v-show="activeTab === 'tools'" class="tab-panel settings-tab tab-tools">
   <div class="tab-scroll">
     <p v-if="toolSupportNote" class="muted tool-text-provider-note">{{ toolSupportNote }}</p>
     <div v-if="toolGroups.length" class="extension-list">
@@ -39,7 +39,7 @@
             :json-open="Boolean(toolDetailsOpen['json:' + group.tools[0].id])"
           ></tool-definition>
         </template>
-        <div v-for="tool in group.grouped ? group.tools : []" :key="tool.id" class="extension-tool-entry" :class="{ 'tool-unavailable': !isToolInline(tool) && !toolRuntimeSupport.supported, 'tool-entry-individual': group.individual }" :title="!isToolInline(tool) && !toolRuntimeSupport.supported ? toolRuntimeSupport.reason : null">
+        <div v-for="tool in group.grouped ? group.tools : []" :key="tool.id" class="extension-tool-entry" :class="[toolEntryClass(tool), { 'tool-unavailable': !isToolInline(tool) && !toolRuntimeSupport.supported, 'tool-entry-individual': group.individual }]" :title="!isToolInline(tool) && !toolRuntimeSupport.supported ? toolRuntimeSupport.reason : null">
           <segmented-control
             v-if="group.individual"
             :model-value="toolSelection(tool)"

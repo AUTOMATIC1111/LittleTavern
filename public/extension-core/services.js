@@ -1,4 +1,7 @@
+import { suspendSettingsDraftRegistration } from '../settings-definition.js';
+
 let app = null;
+let atlasBuilder = null;
 
 export function bindApp(instance) {
   app = instance;
@@ -171,6 +174,33 @@ export function openImagePreview(src, alt) {
 
 export function isToolEnabled(tool) {
   return requireApp().isToolEnabled(tool);
+}
+
+export function registerAtlasBuilder(builder) {
+  if (typeof builder !== 'function') throw new Error('UI atlas builder must be a function');
+  if (atlasBuilder) throw new Error('UI atlas builder is already registered');
+  atlasBuilder = builder;
+  return () => {
+    if (atlasBuilder === builder) atlasBuilder = null;
+  };
+}
+
+export async function buildUiAtlasHtml() {
+  if (!atlasBuilder) throw new Error('UI atlas builder is not available');
+  const resumeSettingsDraftRegistration = suspendSettingsDraftRegistration();
+  try {
+    return await atlasBuilder(requireApp());
+  } finally {
+    resumeSettingsDraftRegistration();
+  }
+}
+
+export function reloadToolStates() {
+  const instance = requireApp();
+  return Promise.all([
+    instance.loadTools(),
+    instance.loadToolOverrides(instance.selectedCharacter?.id ?? null)
+  ]).then(() => undefined);
 }
 
 export function toolsSupport() {

@@ -106,9 +106,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ## Vue
 
-File: `public/vendor/vue.esm-browser.prod.js`
+Files:
+
+- `public/vendor/vue.esm-browser.prod.js`
+- `extensions/ui-inspect/vendor/vue-server-renderer.esm.js`
+- `extensions/ui-inspect/vendor/vue-shared.esm.js`
 
 Source: Vue 3.5.45, https://github.com/vuejs/core
+
+The server renderer and shared helper files are the upstream 3.5.45 ESM bundler builds with local import paths and production environment checks.
 
 The MIT License (MIT)
 

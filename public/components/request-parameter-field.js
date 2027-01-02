@@ -35,6 +35,10 @@ export default {
     disabled: {
       type: Boolean,
       default: false
+    },
+    sensitive: {
+      type: Boolean,
+      default: false
     }
   },
   emits: ['update:modelValue', 'commit', 'invalid'],
@@ -64,6 +68,7 @@ export default {
         :model-value="modelValue"
         :textarea-class="textareaClass"
         :disabled="disabled"
+        :sensitive="sensitive"
         @update:model-value="$emit('update:modelValue', $event)"
         @commit="$emit('commit', $event)"
         @invalid="$emit('invalid', $event)"

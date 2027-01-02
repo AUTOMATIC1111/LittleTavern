@@ -9,6 +9,7 @@
     "storage/**",
     "public/vendor/**",
     "extensions/backgrounds/vendor/**",
+    "extensions/ui-inspect/vendor/**",
     "extensions/strudel/roulade.js",
     "tmp-tarot/**",
     "cards-in/**"

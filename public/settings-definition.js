@@ -7,6 +7,17 @@ import { createSettingsController, valuesEqual } from './settings-controller.js'
 export { valueAtPath, valuesEqual };
 
 const editors = reactive([]);
+let draftRegistrationDepth = 0;
+
+export function suspendSettingsDraftRegistration() {
+  draftRegistrationDepth += 1;
+  let resumed = false;
+  return () => {
+    if (resumed) return;
+    resumed = true;
+    draftRegistrationDepth = Math.max(0, draftRegistrationDepth - 1);
+  };
+}
 
 export async function defineSettings({
   id,
@@ -17,6 +28,7 @@ export async function defineSettings({
   secret,
   fields
 } = {}) {
+  const suspended = draftRegistrationDepth > 0;
   if (typeof id !== 'string' || !id) throw new Error('Settings definition requires an id');
   if (!defaults || typeof defaults !== 'object' || Array.isArray(defaults)) {
     throw new Error('Settings definition requires defaults');
@@ -68,6 +80,8 @@ export async function defineSettings({
     }
   });
 
+  if (suspended) return controller;
+
   setOptionSource(id, controller.applied, secret);
 
   const registered = registerSettingsDraft(controller);
@@ -97,6 +111,16 @@ export function registerSettingsDraft(editor) {
     || typeof editor.apply !== 'function'
     || typeof editor.revert !== 'function') {
     throw new Error('Settings draft requires hasChanges, apply, and revert functions');
+  }
+  if (draftRegistrationDepth > 0) {
+    return {
+      id: editor.id || '',
+      hasChanges: () => false,
+      changed: () => false,
+      apply: async () => {},
+      revert: () => {},
+      dispose: () => {}
+    };
   }
 
   const index = editor.id ? editors.findIndex(item => item.id === editor.id) : -1;

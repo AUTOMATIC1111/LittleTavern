@@ -43,6 +43,9 @@ import {
   openImagePreview,
   isToolEnabled,
   toolsSupport,
+  buildUiAtlasHtml,
+  registerAtlasBuilder,
+  reloadToolStates,
   renderMarkdown,
   scrollToBottom,
   scrollToMessage,
@@ -1555,6 +1558,14 @@ export const api = Object.freeze({
     },
 
     /**
+     * Reload the user's global tool choices and the selected character's tool overrides.
+     * @returns {Promise<void>}
+     */
+    reload() {
+      return reloadToolStates();
+    },
+
+    /**
      * Remove inline macro tags from reply text, leaving fenced and unknown
      * tags untouched.
      * @param {string} text Reply text.
@@ -1913,6 +1924,25 @@ export const api = Object.freeze({
      */
     getActiveTab() {
       return getActiveTab();
+    },
+
+    /**
+     * Register the builder that produces the full-branch UI atlas HTML from
+     * the current app root. The builder receives the root Vue instance and
+     * returns a Promise resolving to an HTML string.
+     * @param {(root: Object) => Promise<string>} builder
+     * @returns {() => void} Unregister function.
+     */
+    registerAtlasBuilder(builder) {
+      return registerAtlasBuilder(builder);
+    },
+
+    /**
+     * Build the full-branch UI atlas HTML from the current app state.
+     * @returns {Promise<string>}
+     */
+    buildAtlasHtml() {
+      return buildUiAtlasHtml();
     },
 
     /**

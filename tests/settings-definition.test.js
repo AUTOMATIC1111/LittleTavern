@@ -2,8 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { effect } from 'vue';
 import { createBrowserEnvironment } from './support/browser-environment.js';
-import { applySettingsDrafts, clearSettingsDrafts, defineSettings, revertSettingsDrafts } from '../public/settings-definition.js';
+import { applySettingsDrafts, clearSettingsDrafts, defineSettings, registerSettingsDraft, revertSettingsDrafts, settingsDraftsHaveChanges, suspendSettingsDraftRegistration } from '../public/settings-definition.js';
 import { primeExtensionData, resetExtensionDataCache } from '../public/extension-core/storage.js';
+import { findSettingField } from '../public/setting-fields.js';
+import { getOptionValue } from '../public/prompt-options.js';
 import { MacroRun } from '../public/macros.js';
 
 function storageEnvironment(initial) {
@@ -16,6 +18,57 @@ function storageEnvironment(initial) {
   });
   return { env, state };
 }
+
+test('suspends settings draft registration until resumed', () => {
+  const resume = suspendSettingsDraftRegistration();
+  try {
+    const suspended = registerSettingsDraft({
+      id: 'suspended',
+      hasChanges: () => true,
+      apply: async () => {},
+      revert: () => {}
+    });
+    assert.equal(suspended.hasChanges(), false);
+    assert.equal(settingsDraftsHaveChanges(), false);
+  } finally {
+    resume();
+  }
+  const active = registerSettingsDraft({
+    id: 'active',
+    hasChanges: () => true,
+    apply: async () => {},
+    revert: () => {}
+  });
+  try {
+    assert.equal(settingsDraftsHaveChanges(), true);
+  } finally {
+    active.dispose();
+  }
+  assert.equal(settingsDraftsHaveChanges(), false);
+});
+
+test('keeps suspended settings definitions local without publishing options or fields', async () => {
+  const { env } = storageEnvironment({ count: 5 });
+  const resume = suspendSettingsDraftRegistration();
+  try {
+    const settings = await defineSettings({
+      id: 'test',
+      defaults: { format: 'markdown', count: 1 },
+      normalize: value => ({ format: value.format, count: value.count }),
+      secret: ['token'],
+      fields: [{ path: 'count', label: 'Count', type: 'integer', default: 1 }]
+    });
+    assert.equal(settings.applied.count, 5);
+    assert.equal(settings.draft.format, 'markdown');
+    assert.equal(settings.hasChanges(), false);
+    assert.equal(settingsDraftsHaveChanges(), false);
+    assert.equal(getOptionValue('test.count'), undefined);
+    assert.equal(findSettingField('test', 'count'), null);
+  } finally {
+    resume();
+    env.restore();
+  }
+});
 
 test('loads stored settings over defaults, saves merged data, and reverts edits', async () => {
   const { env, state } = storageEnvironment({ format: 'plaintext', unrelated: 1 });

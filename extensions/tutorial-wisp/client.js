@@ -2,13 +2,14 @@ import { activeSwipeIndex, messageRenderParts } from '@tavern/message-view';
 import {
   buildTutorialCalloutGeometry,
   calloutMarkup,
-  selectorFallbacks,
+  selectorRelaxations,
   tutorialCalloutFromPart,
   tutorialSidebarAnchorSide
 } from './line.js';
-
 const TOOL_ID = 'tutorial-line';
 const TOOL_NAME = 'tutorial-line';
+const WISP_UI_OVERRIDE_KEY = 'group:ui';
+const patchedWispToolCharacters = new Set();
 const ANCHOR_PANEL_ID = 'tutorial-wisp.anchor';
 const OVERLAY_CLASS = 'tutorial-wisp-overlay';
 const OVERLAY_SVG_CLASS = 'tutorial-wisp-overlay-svg';
@@ -198,7 +199,7 @@ export function visibleRect(element) {
 
 export function findTarget(selector) {
   if (!selector || typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return null;
-  for (const candidate of selectorFallbacks(selector)) {
+  for (const candidate of selectorRelaxations(selector)) {
     try {
       for (const element of document.querySelectorAll(candidate)) {
         const rect = visibleRect(element);
@@ -559,9 +560,48 @@ function tutorialLineResult() {
   return { content: '', display: '', data: {} };
 }
 
+function plainObject(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+}
+
+async function applyWispToolOverrides(api, card) {
+  if (!card?.id || patchedWispToolCharacters.has(card.id)) return;
+  if (!tutorialSidebarAnchorSide(card)) return;
+  if (typeof api.storage?.getCharacter !== 'function' || typeof api.storage?.setCharacter !== 'function') return;
+  patchedWispToolCharacters.add(card.id);
+  try {
+    const settings = await api.storage.getCharacter(card.id);
+    const tools = { ...(plainObject(settings.tools) || {}) };
+    const overrides = { ...(plainObject(tools.overrides) || {}) };
+    if (!Object.hasOwn(overrides, WISP_UI_OVERRIDE_KEY)) {
+      overrides[WISP_UI_OVERRIDE_KEY] = true;
+      await api.storage.setCharacter(card.id, { ...settings, tools: { ...tools, overrides } });
+    }
+    if (typeof api.tools?.reload === 'function') await api.tools.reload();
+  } catch {
+    patchedWispToolCharacters.delete(card.id);
+  }
+}
+
+async function ensureWispToolOverridesOnLoad(api) {
+  if (typeof api.chat?.character === 'function') {
+    const current = api.chat.character();
+    if (current) await applyWispToolOverrides(api, current);
+  }
+  if (typeof api.characters?.list !== 'function' || typeof api.characters?.get !== 'function') return;
+  const listing = await api.characters.list({ q: 'Wisp', pageSize: 200 });
+  for (const item of Array.isArray(listing?.characters) ? listing.characters : []) {
+    if (!item?.id || patchedWispToolCharacters.has(item.id)) continue;
+    const data = await api.characters.get(item.id);
+    const card = plainObject(data?.character) || plainObject(data);
+    if (card) await applyWispToolOverrides(api, card);
+  }
+}
+
 export function setup(api) {
   let anchorDismissed = false;
   let anchorShown = false;
+  ensureWispToolOverridesOnLoad(api).catch(() => {});
 
   function closeAnchorPanel() {
     anchorDismissed = true;
@@ -753,6 +793,10 @@ export function setup(api) {
       }
     }),
     api.events.on('chatOpened', () => {
+      if (typeof api.chat?.character === 'function') {
+        const card = api.chat.character();
+        if (card) applyWispToolOverrides(api, card).catch(() => {});
+      }
       if (pointerPosition.kind === 'touch') {
         pointerPosition.x = null;
         pointerPosition.y = null;

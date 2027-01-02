@@ -11,6 +11,7 @@ import {
   parseTutorialLineArguments,
   parseTutorialLineSpec,
   selectorFallbacks,
+  selectorRelaxations,
   tutorialCalloutFromPart,
   tutorialSidebarAnchorSide
 } from '../line.js';
@@ -59,6 +60,31 @@ test('splits comma selectors into ordered fallbacks', () => {
   assert.deepEqual(selectorFallbacks('.character-list, .icon-characters'), ['.character-list', '.icon-characters']);
   assert.deepEqual(selectorFallbacks(':is(.a, .b), .c[title="x,y"]'), [':is(.a, .b)', '.c[title="x,y"]']);
   assert.deepEqual(selectorFallbacks(''), []);
+});
+
+test('relaxes selector chains by dropping trailing entries', () => {
+  assert.deepEqual(
+    selectorRelaxations('.tab-cfg .settings-toggle-buttons-hide-message-buttons .settings-option-title'),
+    [
+      '.tab-cfg .settings-toggle-buttons-hide-message-buttons .settings-option-title',
+      '.tab-cfg .settings-toggle-buttons-hide-message-buttons',
+      '.tab-cfg'
+    ]
+  );
+  assert.deepEqual(
+    selectorRelaxations('.a > .b + .c ~ .d'),
+    ['.a > .b + .c ~ .d', '.a > .b + .c', '.a > .b', '.a']
+  );
+  assert.deepEqual(
+    selectorRelaxations('.a .x, .b .y'),
+    ['.a .x', '.b .y', '.a', '.b']
+  );
+  assert.deepEqual(
+    selectorRelaxations('[data-title="a b"] :is(.x .y) .leaf'),
+    ['[data-title="a b"] :is(.x .y) .leaf', '[data-title="a b"] :is(.x .y)', '[data-title="a b"]']
+  );
+  assert.deepEqual(selectorRelaxations('.character-list, .tab-chars'), ['.character-list', '.tab-chars']);
+  assert.deepEqual(selectorRelaxations(''), []);
 });
 
 test('parses sidebar anchor side from the card extension field', () => {
@@ -258,7 +284,9 @@ test('registers tutorial tools as core inline tools that never reach prompts', (
         return () => {};
       }
     },
-    ui: {},
+    ui: {
+      clearSidebarAnchor() {}
+    },
     events: {
       on() {
         return () => {};
@@ -279,6 +307,61 @@ test('registers tutorial tools as core inline tools that never reach prompts', (
   assert.equal(tool.component.inheritAttrs, false);
   assert.deepEqual(tool.preview({ spec: '.send -> send' }), { content: '', display: '', data: {} });
   assert.deepEqual(tool.execute({ spec: '.send -> send' }), { content: '', display: '', data: {} });
+  dispose();
+});
+
+test('retries the Wisp tool reload when saving the override succeeded but reload failed', async () => {
+  let settings = { tools: {} };
+  let saveCount = 0;
+  let reloadCount = 0;
+  const listeners = {};
+  const card = { id: 'wisp-reload-retry', extensions: { little_tavern: { sidebar_anchor: 'left' } } };
+  const dispose = setup({
+    tools: {
+      register() {
+        return () => {};
+      },
+      async reload() {
+        reloadCount += 1;
+        if (reloadCount === 1) throw new Error('reload failed');
+      }
+    },
+    ui: {
+      clearSidebarAnchor() {},
+      getActiveTab: () => 'chat'
+    },
+    chat: {
+      character: () => card
+    },
+    storage: {
+      async getCharacter() {
+        return JSON.parse(JSON.stringify(settings));
+      },
+      async setCharacter(id, value) {
+        saveCount += 1;
+        settings = value;
+        return value;
+      }
+    },
+    events: {
+      on(name, handler) {
+        listeners[name] = handler;
+        return () => {};
+      }
+    }
+  });
+  try {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(saveCount, 1);
+    assert.equal(reloadCount, 1);
+    assert.deepEqual(settings.tools.overrides, { 'group:ui': true });
+    listeners.chatOpened();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(saveCount, 1);
+    assert.equal(reloadCount, 2);
+  } finally {
+    dispose();
+  }
 });
 
 test('materializes tutorial pages with callouts and end chat blocking', async () => {
@@ -623,11 +706,25 @@ test('selects the callout nearest the pointer and ignores hidden targets', async
       getClientRects: () => [{ left: 200, top: 40, right: 260, bottom: 80 }]
     };
     environment.window.getComputedStyle = element => element.styleData || {};
-    environment.document.querySelectorAll = selector => selector === '.dup' ? [hidden, visible] : [];
+    const requested = [];
+    environment.document.querySelectorAll = selector => {
+      requested.push(selector);
+      if (selector === '.dup') return [hidden, visible];
+      if (selector === '.tab-cfg') return [visible];
+      return [];
+    };
     const found = findTarget('.dup, .fallback');
     assert.equal(found.element, visible);
     assert.deepEqual(found.rect, { left: 200, top: 40, right: 260, bottom: 80, width: 60, height: 40 });
     assert.equal(findTarget('.missing'), null);
+    requested.length = 0;
+    const relaxed = findTarget('.tab-cfg .hidden-child .leaf');
+    assert.equal(relaxed.element, visible);
+    assert.deepEqual(requested, [
+      '.tab-cfg .hidden-child .leaf',
+      '.tab-cfg .hidden-child',
+      '.tab-cfg'
+    ]);
   } finally {
     environment.restore();
   }

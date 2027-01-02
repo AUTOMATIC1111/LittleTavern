@@ -28,6 +28,7 @@ import {
 } from '../extension-core/registry.js';
 import { CORE_CONTEXT_MODES, contextModeDisplayEntries } from '../context-modes.js';
 import { byDeclaredOrder } from '../primitives.js';
+import { classForLabel } from '../tab-label.js';
 
 function cloneContext(value) {
   return JSON.parse(JSON.stringify(value));
@@ -376,6 +377,12 @@ export const contextMethods = {
   },
   contextBlockLabel(block) {
     return this.contextBlockDefinition(block?.kind)?.label || block?.label || '';
+  },
+  contextBlockClass(block) {
+    return classForLabel('context-block', block?.id || block?.kind || '');
+  },
+  contextPromptClass(entry) {
+    return classForLabel('context-prompt', entry?.key || entry?.label || '');
   },
   contextBlockDescription(block) {
     return this.contextBlockDefinition(block?.kind)?.description || '';

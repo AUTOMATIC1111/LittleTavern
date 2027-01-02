@@ -10,6 +10,7 @@ process.env.TAVERN_STORAGE = root;
 const storage = await import('../lib/storage.js');
 const characters = await import('../lib/characters.js');
 const starterCard = await import('../lib/starter-character.js');
+const characterSettings = await import('../lib/character-settings.js');
 const { activeSwipeIndex, messageDisplayText, messageSpeakerOf } = await import('../public/message-view.js');
 const { canonicalMessages, messageFixture, roundFixture, swipeFixture, swipeText, textSegment, textMessageFixture } = await import('./support/message-fixtures.js');
 
@@ -772,6 +773,9 @@ test('adds the Wisp card from its extension', async () => {
   assert.equal(imported.hasAvatar, true);
   const stored = await characters.getCharacterCard(starterUser, imported.id);
   assert.equal(stored.name, 'Wisp');
+  assert.deepEqual((await characterSettings.loadCharacterSettings(starterUser, imported.id)).tools, {
+    overrides: { 'group:ui': true }
+  });
   assert.ok(Array.isArray(stored.alternate_greetings));
   assert.equal(typeof stored.first_mes, 'string');
   assert.deepEqual(stored.extensions.little_tavern.avatar_crop, {

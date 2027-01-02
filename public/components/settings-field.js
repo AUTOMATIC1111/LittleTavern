@@ -1,5 +1,6 @@
 import { settingsSearchCard } from './settings-search-card.js';
 import { settingHelpState, joinSettingExplanation, splitSettingLabel } from '../setting-help.js';
+import { classForLabel } from '../tab-label.js';
 
 export default {
   name: 'SettingsField',
@@ -25,10 +26,13 @@ export default {
     },
     labelParts() {
       return splitSettingLabel(this.label);
+    },
+    settingClass() {
+      return classForLabel('settings-field', this.settingId || this.label);
     }
   },
   template: `
-    <component :is="tag" class="ui-card settings-field" :class="{ 'changed-field': changed, 'is-disabled': disabled, 'settings-search-match': settingsSearchHighlight }" :title="helpMode === 'tooltip' && explanationText ? explanationText : null">
+    <component :is="tag" class="ui-card settings-field" :class="[settingClass, { 'changed-field': changed, 'is-disabled': disabled, 'settings-search-match': settingsSearchHighlight }]" :title="helpMode === 'tooltip' && explanationText ? explanationText : null">
       <component v-if="label || pin || $slots.head" :is="headTag" class="settings-field-head">
         <span v-if="label" class="settings-field-title"><template v-if="explanationText && helpMode === 'question'">{{ labelParts.head }}<span class="setting-help-tail">{{ labelParts.tail }}<setting-help :text="explanationText" :label="label"></setting-help></span></template><template v-else>{{ label }}</template></span>
         <span v-if="pin || $slots.head" class="settings-field-tail">

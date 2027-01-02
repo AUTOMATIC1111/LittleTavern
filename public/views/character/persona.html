@@ -1,6 +1,6 @@
-<div v-show="characterEditTab === 'persona'" class="form-grid">
+<div v-show="characterEditTab === 'persona'" class="form-grid character-edit-panel character-edit-panel-persona tab-pers">
   <p class="muted persona-help">Personas represent you in chats and prompts.</p>
-  <label class="ui-card checkbox" :class="{ 'changed-field': characterFieldChanged('persona') }">
+  <label class="ui-card checkbox character-field character-field-persona" :class="{ 'changed-field': characterFieldChanged('persona') }">
     <span class="persona-toggle">
       <input v-model="characterEditForm.persona" type="checkbox" aria-label="Allow using this card as a persona">
       <span>Allow using this card as a persona</span>
@@ -8,12 +8,12 @@
   </label>
   <div class="ui-card persona-field-options">
     <span class="persona-field-title">When used as persona, put those in context:</span>
-    <label v-for="field in personaFieldOptions" :key="field.id" class="checkbox" :class="{ 'changed-field': personaFieldChanged(field.id) }">
+    <label v-for="field in personaFieldOptions" :key="field.id" class="checkbox" :class="[personaFieldClass(field), { 'changed-field': personaFieldChanged(field.id) }]">
       <input v-model="characterEditForm.persona_fields" type="checkbox" :value="field.id" :aria-label="field.label">
       <span>{{ field.label }}</span>
     </label>
   </div>
-  <div class="override-card persona-override" :class="{ 'changed-field': characterFieldChanged('persona_override') }">
+  <div class="override-card persona-override character-field character-field-persona-override" :class="{ 'changed-field': characterFieldChanged('persona_override') }">
     <div class="persona-override-head">
       <span class="persona-field-title">Persona override</span>
       <small>When speaking to this character, ignore the active persona and use this one instead.</small>

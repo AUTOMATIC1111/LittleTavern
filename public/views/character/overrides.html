@@ -1,19 +1,19 @@
-<div v-show="characterEditTab === 'overrides'" class="form-grid">
-  <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('system_prompt') }">
+<div v-show="characterEditTab === 'overrides'" class="form-grid character-edit-panel character-edit-panel-overrides tab-ovrd">
+  <label class="ui-card character-field character-field-system-prompt" :class="{ 'changed-field': characterFieldChanged('system_prompt') }">
     <div class="field-head">
       <span>System prompt</span>
       <button type="button" class="field-count" :class="{ 'field-count-refine': characterFieldCountCanRefine('system_prompt') }" :disabled="!characterFieldCountCanRefine('system_prompt')" :title="characterFieldCountCanRefine('system_prompt') ? 'Click for an exact count' : null" @click.prevent.stop="refineCharacterFieldCount('system_prompt')">{{ characterFieldCount('system_prompt') }}</button>
     </div>
     <textarea v-autosize v-model="characterEditForm.system_prompt" rows="2" aria-label="System prompt"></textarea>
   </label>
-  <label class="ui-card" :class="{ 'changed-field': characterFieldChanged('post_history_instructions') }">
+  <label class="ui-card character-field character-field-post-history-instructions" :class="{ 'changed-field': characterFieldChanged('post_history_instructions') }">
     <div class="field-head">
       <span title="Sent after the chat history, near the end of the prompt. This is the card's official post-history instructions field.">Post-history instructions</span>
       <button type="button" class="field-count" :class="{ 'field-count-refine': characterFieldCountCanRefine('post_history_instructions') }" :disabled="!characterFieldCountCanRefine('post_history_instructions')" :title="characterFieldCountCanRefine('post_history_instructions') ? 'Click for an exact count' : null" @click.prevent.stop="refineCharacterFieldCount('post_history_instructions')">{{ characterFieldCount('post_history_instructions') }}</button>
     </div>
     <textarea v-autosize v-model="characterEditForm.post_history_instructions" rows="2" aria-label="Post-history instructions"></textarea>
   </label>
-  <div class="ui-card author-note-default" :class="{ 'changed-field': characterFieldChanged('author_note') }">
+  <div class="ui-card author-note-default character-field character-field-author-note" :class="{ 'changed-field': characterFieldChanged('author_note') }">
     <div class="field-head author-note-head">
       <span title="Inserted into the chat at the chosen depth as a message with the selected role. Imported from the card's depth prompt when present.">Author's note</span>
       <div class="author-note-controls">
@@ -26,7 +26,7 @@
     </div>
     <textarea v-autosize v-model="characterEditForm.author_note" rows="2" aria-label="Author's note"></textarea>
   </div>
-  <div class="override-card context-override" :class="{ 'changed-field': characterFieldChanged('context_override') }">
+  <div class="override-card context-override character-field character-field-context-override" :class="{ 'changed-field': characterFieldChanged('context_override') }">
     <div class="context-override-head">
       <span class="context-override-title">Context builder override</span>
       <small>When speaking to this character, ignore the active context builder and use this one instead.</small>
