@@ -1031,18 +1031,18 @@ test('gives new profiles the forest treehouse background by default', async () =
   });
 });
 
-test('imports the Tutorial Wisp card for new profiles', async () => {
+test('imports the Wisp card for new profiles', async () => {
   await withServer(async server => {
     const created = await api(server, '/api/users', { method: 'POST', body: { name: 'Wisp Learner', addTutorialWisp: true } });
     assert.equal(created.status, 201);
     const listing = await api(server, '/api/characters', { cookie: created.cookie });
     assert.equal(listing.status, 200);
-    const wisp = listing.json.characters.find(character => character.name === 'Tutorial Wisp');
+    const wisp = listing.json.characters.find(character => character.name === 'Wisp');
     assert.ok(wisp);
     assert.equal(wisp.hasAvatar, true);
     const card = await api(server, `/api/characters/${encodeURIComponent(wisp.id)}`, { cookie: created.cookie });
     assert.equal(card.status, 200);
-    assert.equal(card.json.character.name, 'Tutorial Wisp');
+    assert.equal(card.json.character.name, 'Wisp');
     assert.ok(Array.isArray(card.json.character.alternate_greetings));
     const avatarResponse = await fetch(`${server.url}/api/characters/${encodeURIComponent(wisp.id)}/avatar`, {
       headers: { cookie: created.cookie }

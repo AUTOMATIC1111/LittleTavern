@@ -764,14 +764,14 @@ test('adds the Seraphina card from its asset archive', async () => {
   );
 });
 
-test('adds the Tutorial Wisp card from its extension', async () => {
+test('adds the Wisp card from its extension', async () => {
   const starterUser = { handle: 'tutorial-reader' };
   const imported = await starterCard.addTutorialWispCard(starterUser);
-  assert.equal(imported.name, 'Tutorial Wisp');
+  assert.equal(imported.name, 'Wisp');
   assert.equal(imported.hasCard, true);
   assert.equal(imported.hasAvatar, true);
   const stored = await characters.getCharacterCard(starterUser, imported.id);
-  assert.equal(stored.name, 'Tutorial Wisp');
+  assert.equal(stored.name, 'Wisp');
   assert.ok(Array.isArray(stored.alternate_greetings));
   assert.equal(typeof stored.first_mes, 'string');
   assert.deepEqual(stored.extensions.little_tavern.avatar_crop, {
@@ -780,9 +780,9 @@ test('adds the Tutorial Wisp card from its extension', async () => {
     y: 0.5614
   });
   assert.equal(imported.importSummary.avatar.imported, true);
-  const avatarFile = path.join(root, 'users', 'tutorial-reader', 'characters', 'Tutorial Wisp', 'avatar.svg');
+  const avatarFile = path.join(root, 'users', 'tutorial-reader', 'characters', 'Wisp', 'avatar.svg');
   assert.ok((await fs.stat(avatarFile)).isFile());
-  await assert.rejects(fs.stat(path.join(root, 'users', 'tutorial-reader', 'characters', 'Tutorial Wisp', 'avatar.png')));
+  await assert.rejects(fs.stat(path.join(root, 'users', 'tutorial-reader', 'characters', 'Wisp', 'avatar.png')));
   const avatar = await characters.readAvatar(starterUser, imported.id);
   assert.equal(avatar.contentType, 'image/svg+xml');
   await assert.rejects(
@@ -813,7 +813,7 @@ test('adds the Tutorial Wisp card from its extension', async () => {
   );
 });
 
-test('keeps Tutorial Wisp ahead of Seraphina on a new profile', async () => {
+test('keeps Wisp ahead of Seraphina on a new profile', async () => {
   const archive = path.join(root, 'wisp-order-seraphina.zip');
   const png = pngCard({
     spec: 'chara_card_v2',
@@ -824,9 +824,9 @@ test('keeps Tutorial Wisp ahead of Seraphina on a new profile', async () => {
   const user = { handle: 'wisp-order-reader' };
   await starterCard.addSeraphinaCard(user, { archive });
   const imported = await starterCard.addTutorialWispCard(user, { updatedAfter: Date.now() });
-  assert.equal(imported.name, 'Tutorial Wisp');
+  assert.equal(imported.name, 'Wisp');
   const listed = await characters.queryCharacters(user, { sort: 'updated-desc', page: 1, pageSize: 10 });
-  assert.deepEqual(listed.characters.map(character => character.name), ['Tutorial Wisp', 'Seraphina']);
+  assert.deepEqual(listed.characters.map(character => character.name), ['Wisp', 'Seraphina']);
 });
 
 test('imports a PNG card with an avatar and lorebook', async () => {
